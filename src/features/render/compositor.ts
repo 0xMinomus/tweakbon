@@ -39,8 +39,13 @@ export function drawFrame(
 
     ctx.save();
 
+    const useFullFrameClip = Boolean(templateMask) || Boolean(templateChroma?.enabled);
     const polygon = manifest.slotPolygon;
-    if (polygon && polygon.length >= 3) {
+    if (useFullFrameClip) {
+      ctx.beginPath();
+      ctx.rect(0, 0, outputWidth, outputHeight);
+      ctx.clip();
+    } else if (polygon && polygon.length >= 3) {
       ctx.beginPath();
       ctx.moveTo(polygon[0].x * outputWidth, polygon[0].y * outputHeight);
       for (let i = 1; i < polygon.length; i++) {
@@ -54,12 +59,14 @@ export function drawFrame(
       ctx.clip();
     }
 
-    const slotAspect = slotW / slotH;
+    const slotAspect = slotH > 0 ? slotW / slotH : 1;
     const sizeInSlot = drawSizeInSlot(media.width, media.height, slotAspect, transform.scale);
 
-    if (isUncovered(transform, sizeInSlot)) {
+    if (isUncovered(transform, sizeInSlot, slotAspect)) {
       ctx.fillStyle = '#FFF8EC';
-      if (polygon && polygon.length >= 3) {
+      if (useFullFrameClip) {
+        ctx.fillRect(0, 0, outputWidth, outputHeight);
+      } else if (polygon && polygon.length >= 3) {
         ctx.beginPath();
         ctx.moveTo(polygon[0].x * outputWidth, polygon[0].y * outputHeight);
         for (let i = 1; i < polygon.length; i++) {

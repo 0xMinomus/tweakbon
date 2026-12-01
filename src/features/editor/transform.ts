@@ -1,12 +1,14 @@
 import type { DrawSize, TransformState } from '../../types/editor';
 
-export const MIN_SCALE = 0.5;
-export const MAX_SCALE = 4;
+export const MIN_SCALE = 0.1;
+export const MAX_SCALE = 5;
 
 export type TransformAction =
   | { type: 'drag'; deltaX: number; deltaY: number }
   | { type: 'scale'; scale: number }
   | { type: 'rotate'; deltaRadians: number }
+  | { type: 'setRotation'; radians: number }
+  | { type: 'fit'; mode: 'cover' | 'contain' }
   | { type: 'flip' }
   | { type: 'reset' };
 
@@ -25,6 +27,35 @@ export function createTransform(): TransformState {
     rotation: 0,
     flipX: false,
   };
+}
+
+function normalizeRotation(radians: number): number {
+  if (!Number.isFinite(radians)) return 0;
+  const twoPi = 2 * Math.PI;
+  let next = radians % twoPi;
+  if (next < 0) {
+    next += twoPi;
+  }
+  if (next >= twoPi || Object.is(next, -0)) {
+    next = 0;
+  }
+  return next;
+}
+
+export function containScale(mediaWidth: number, mediaHeight: number, slotAspect: number): number {
+  if (
+    !Number.isFinite(mediaWidth) ||
+    !Number.isFinite(mediaHeight) ||
+    !Number.isFinite(slotAspect) ||
+    mediaWidth <= 0 ||
+    mediaHeight <= 0 ||
+    slotAspect <= 0
+  ) {
+    return 1;
+  }
+  const mediaAspect = mediaWidth / mediaHeight;
+  const ratio = mediaAspect >= slotAspect ? slotAspect / mediaAspect : mediaAspect / slotAspect;
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, ratio));
 }
 
 export function drawSizeInSlot(
@@ -54,29 +85,47 @@ export function drawSizeInSlot(
   };
 }
 
-export function clampTransform(transform: TransformState, draw: DrawSize): TransformState {
+function rotatedBoundsInSlot(
+  draw: DrawSize,
+  rotation: number,
+  slotAspect = 1,
+): { bboxW: number; bboxH: number } {
+  const angle = Number.isFinite(rotation) ? rotation : 0;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+
+  const w = Number.isFinite(draw.width) ? Math.max(0, draw.width) : 0;
+  const h = Number.isFinite(draw.height) ? Math.max(0, draw.height) : 0;
+  const aspect = Number.isFinite(slotAspect) && slotAspect > 0 ? slotAspect : 1;
+
+  return {
+    bboxW: w * cos + (h / aspect) * sin,
+    bboxH: w * aspect * sin + h * cos,
+  };
+}
+
+export function clampTransform(
+  transform: TransformState,
+  draw: DrawSize,
+  slotAspect = 1,
+): TransformState {
   const scale = Number.isFinite(transform.scale)
     ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, transform.scale))
     : MIN_SCALE;
 
   const rotation = Number.isFinite(transform.rotation) ? transform.rotation : 0;
-  const cos = Math.abs(Math.cos(rotation));
-  const sin = Math.abs(Math.sin(rotation));
+  const { bboxW, bboxH } = rotatedBoundsInSlot(draw, rotation, slotAspect);
 
-  const w = Number.isFinite(draw.width) ? Math.max(0, draw.width) : 0;
-  const h = Number.isFinite(draw.height) ? Math.max(0, draw.height) : 0;
-
-  const bboxW = w * cos + h * sin;
-  const bboxH = w * sin + h * cos;
-
-  const maxOffsetX = bboxW < 1 ? 0 : (bboxW - 1) / 2;
-  const maxOffsetY = bboxH < 1 ? 0 : (bboxH - 1) / 2;
+  const keepX = Math.min(0.1, bboxW / 2);
+  const keepY = Math.min(0.1, bboxH / 2);
+  const maxOffsetX = Math.max(0, (bboxW + 1) / 2 - keepX);
+  const maxOffsetY = Math.max(0, (bboxH + 1) / 2 - keepY);
 
   const rawX = Number.isFinite(transform.offsetX) ? transform.offsetX : 0;
   const rawY = Number.isFinite(transform.offsetY) ? transform.offsetY : 0;
 
-  const offsetX = maxOffsetX === 0 ? 0 : Math.min(maxOffsetX, Math.max(-maxOffsetX, rawX));
-  const offsetY = maxOffsetY === 0 ? 0 : Math.min(maxOffsetY, Math.max(-maxOffsetY, rawY));
+  const offsetX = Math.min(maxOffsetX, Math.max(-maxOffsetX, rawX));
+  const offsetY = Math.min(maxOffsetY, Math.max(-maxOffsetY, rawY));
 
   return {
     offsetX,
@@ -86,21 +135,26 @@ export function clampTransform(transform: TransformState, draw: DrawSize): Trans
     flipX: Boolean(transform.flipX),
   };
 }
+
 /** True when the media no longer covers the slot, so the slot shows background. */
-export function isUncovered(transform: TransformState, draw: DrawSize): boolean {
+export function isUncovered(
+  transform: TransformState,
+  draw: DrawSize,
+  slotAspect = 1,
+): boolean {
   const rotation = Number.isFinite(transform.rotation) ? transform.rotation : 0;
-  const cos = Math.abs(Math.cos(rotation));
-  const sin = Math.abs(Math.sin(rotation));
+  const { bboxW, bboxH } = rotatedBoundsInSlot(draw, rotation, slotAspect);
 
-  const w = Number.isFinite(draw.width) ? Math.max(0, draw.width) : 0;
-  const h = Number.isFinite(draw.height) ? Math.max(0, draw.height) : 0;
+  const offsetX = Number.isFinite(transform.offsetX) ? transform.offsetX : 0;
+  const offsetY = Number.isFinite(transform.offsetY) ? transform.offsetY : 0;
 
-  const bboxW = w * cos + h * sin;
-  const bboxH = w * sin + h * cos;
-
-  return bboxW < 1 || bboxH < 1;
+  return (
+    bboxW < 1 - 1e-6 ||
+    bboxH < 1 - 1e-6 ||
+    Math.abs(offsetX) > (bboxW - 1) / 2 + 1e-6 ||
+    Math.abs(offsetY) > (bboxH - 1) / 2 + 1e-6
+  );
 }
-
 
 export function reduceTransform(
   state: TransformState,
@@ -116,7 +170,7 @@ export function reduceTransform(
         context.slotAspect,
         resetState.scale,
       );
-      return clampTransform(resetState, draw);
+      return clampTransform(resetState, draw, context.slotAspect);
     }
 
     case 'drag': {
@@ -132,7 +186,7 @@ export function reduceTransform(
         context.slotAspect,
         state.scale,
       );
-      return clampTransform({ ...state, offsetX: nextX, offsetY: nextY }, draw);
+      return clampTransform({ ...state, offsetX: nextX, offsetY: nextY }, draw, context.slotAspect);
     }
 
     case 'scale': {
@@ -144,27 +198,54 @@ export function reduceTransform(
         context.slotAspect,
         nextScale,
       );
-      return clampTransform({ ...state, scale: nextScale }, draw);
+      return clampTransform({ ...state, scale: nextScale }, draw, context.slotAspect);
     }
 
     case 'rotate': {
       const delta = Number.isFinite(action.deltaRadians) ? action.deltaRadians : 0;
       const current = Number.isFinite(state.rotation) ? state.rotation : 0;
-      const twoPi = 2 * Math.PI;
-      let nextRotation = (current + delta) % twoPi;
-      if (nextRotation < 0) {
-        nextRotation += twoPi;
-      }
-      if (nextRotation >= twoPi || Object.is(nextRotation, -0)) {
-        nextRotation = 0;
-      }
+      const nextRotation = normalizeRotation(current + delta);
       const draw = drawSizeInSlot(
         context.mediaWidth,
         context.mediaHeight,
         context.slotAspect,
         state.scale,
       );
-      return clampTransform({ ...state, rotation: nextRotation }, draw);
+      return clampTransform({ ...state, rotation: nextRotation }, draw, context.slotAspect);
+    }
+
+    case 'setRotation': {
+      const nextRotation = normalizeRotation(action.radians);
+      const draw = drawSizeInSlot(
+        context.mediaWidth,
+        context.mediaHeight,
+        context.slotAspect,
+        state.scale,
+      );
+      return clampTransform({ ...state, rotation: nextRotation }, draw, context.slotAspect);
+    }
+
+    case 'fit': {
+      const targetScale =
+        action.mode === 'contain'
+          ? containScale(context.mediaWidth, context.mediaHeight, context.slotAspect)
+          : 1;
+      const draw = drawSizeInSlot(
+        context.mediaWidth,
+        context.mediaHeight,
+        context.slotAspect,
+        targetScale,
+      );
+      return clampTransform(
+        {
+          ...state,
+          offsetX: 0,
+          offsetY: 0,
+          scale: targetScale,
+        },
+        draw,
+        context.slotAspect,
+      );
     }
 
     case 'flip': {
@@ -174,7 +255,7 @@ export function reduceTransform(
         context.slotAspect,
         state.scale,
       );
-      return clampTransform({ ...state, flipX: !state.flipX }, draw);
+      return clampTransform({ ...state, flipX: !state.flipX }, draw, context.slotAspect);
     }
   }
 }

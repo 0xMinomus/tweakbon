@@ -18,7 +18,9 @@ export interface ControlPanelProps {
   trim?: VideoTrim;
   onZoom: (newScale: number) => void;
   onFit?: () => void;
+  onFitContain?: () => void;
   onRotate: (deltaRadians: number) => void;
+  onSetRotation?: (radians: number) => void;
   onFlip: () => void;
   onReset: () => void;
   onOpenTemplateBackground?: () => void;
@@ -46,7 +48,9 @@ export function ControlPanel({
   trim,
   onZoom,
   onFit,
+  onFitContain,
   onRotate,
+  onSetRotation,
   onFlip,
   onReset,
   onOpenTemplateBackground,
@@ -83,6 +87,14 @@ export function ControlPanel({
     // 90 degrees clockwise
     onRotate(Math.PI / 2);
   };
+
+  // Convert [0, 2pi) radians to signed (-180, 180] degrees
+  const rawDeg = (rotation * 180) / Math.PI;
+  const normalizedDeg = ((rawDeg % 360) + 360) % 360;
+  const signedRotationDeg = normalizedDeg > 180 ? normalizedDeg - 360 : normalizedDeg;
+  const roundedRotationDeg = Object.is(Math.round(signedRotationDeg), -0)
+    ? 0
+    : Math.round(signedRotationDeg);
 
   return (
     <div
@@ -152,7 +164,7 @@ export function ControlPanel({
             type="range"
             min={minScale}
             max={maxScale}
-            step={0.05}
+            step={0.01}
             value={scale}
             onChange={handleSliderChange}
             className="range-slider"
@@ -174,11 +186,22 @@ export function ControlPanel({
             size="sm"
             variant="mint"
             onClick={onFit ? onFit : () => onZoom(1)}
-            disabled={scale === 1}
-            aria-label="Atur ukuran pas (skala 1)"
+            aria-label="Penuhi bingkai dan tengahkan media"
           >
-            Fit
+            Isi
           </Button>
+
+          {onFitContain && (
+            <Button
+              type="button"
+              size="sm"
+              variant="sky"
+              onClick={onFitContain}
+              aria-label="Muatkan seluruh media di dalam bingkai tanpa terpotong"
+            >
+              Muat
+            </Button>
+          )}
         </div>
 
         {isUncovered && (
@@ -199,6 +222,68 @@ export function ControlPanel({
           </div>
         )}
       </div>
+
+      {/* Free rotation slider */}
+      {onSetRotation && (
+        <div
+          style={{
+            border: '3px solid var(--ink)',
+            borderRadius: 'var(--radius)',
+            boxShadow: '4px 4px 0 var(--ink)',
+            backgroundColor: '#FFFFFF',
+            padding: '14px 16px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '10px',
+            }}
+          >
+            <label
+              htmlFor="rotation-range"
+              style={{
+                fontSize: '14px',
+                fontWeight: 900,
+                textTransform: 'uppercase',
+                letterSpacing: '0.02em',
+              }}
+            >
+              Rotasi
+            </label>
+            <span
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                backgroundColor: 'var(--sand)',
+                padding: '2px 8px',
+                border: '2px solid var(--ink)',
+                borderRadius: '2px',
+              }}
+            >
+              {roundedRotationDeg}°
+            </span>
+          </div>
+          <input
+            id="rotation-range"
+            type="range"
+            min={-180}
+            max={180}
+            step={1}
+            value={roundedRotationDeg}
+            onChange={(e) => {
+              const deg = parseFloat(e.target.value);
+              if (!Number.isNaN(deg)) {
+                onSetRotation((deg * Math.PI) / 180);
+              }
+            }}
+            className="range-slider"
+            aria-label="Atur sudut rotasi media"
+          />
+        </div>
+      )}
 
       {/* Transform buttons: Rotate, Flip, Reset */}
       <div

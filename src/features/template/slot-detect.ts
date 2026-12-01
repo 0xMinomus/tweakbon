@@ -85,8 +85,8 @@ export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRe
     } else {
       parent[rootI] = rootJ;
       compCount[rootJ] += compCount[rootI];
-      if (compMinX[rootI] < compMinX[rootJ]) compMinX[rootI] = compMinX[rootJ];
-      if (compMaxX[rootI] > compMaxX[rootI]) compMaxX[rootJ] = compMaxX[rootI];
+      if (compMinX[rootI] < compMinX[rootJ]) compMinX[rootJ] = compMinX[rootI];
+      if (compMaxX[rootI] > compMaxX[rootJ]) compMaxX[rootJ] = compMaxX[rootI];
       if (compMinY[rootI] < compMinY[rootJ]) compMinY[rootJ] = compMinY[rootI];
       if (compMaxY[rootI] > compMaxY[rootJ]) compMaxY[rootJ] = compMaxY[rootI];
     }
@@ -122,7 +122,7 @@ export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRe
     }
   }
 
-  if (bestRoot === -1 || maxCount === 0) {
+  if (bestRoot === -1 || maxCount === 0 || maxCount * 100 < totalPixels) {
     return null;
   }
 

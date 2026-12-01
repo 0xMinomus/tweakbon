@@ -3,6 +3,7 @@ import {
   MAX_SCALE,
   MIN_SCALE,
   clampTransform,
+  containScale,
   createTransform,
   drawSizeInSlot,
   isUncovered,
@@ -62,71 +63,114 @@ describe('drawSizeInSlot', () => {
   });
 });
 
+describe('containScale', () => {
+  it('computes contain scale for wide media in tall slot', () => {
+    // 16:9 media in 9:16 slot -> ratio = (9/16) / (16/9) = 81/256
+    const scale = containScale(1600, 900, 9 / 16);
+    expect(scale).toBeCloseTo(81 / 256);
+  });
+
+  it('computes contain scale for tall media in wide slot', () => {
+    // 9:16 media in 16:9 slot -> ratio = 81/256
+    const scale = containScale(900, 1600, 16 / 9);
+    expect(scale).toBeCloseTo(81 / 256);
+  });
+
+  it('returns 1 when aspect ratios match or inputs are invalid', () => {
+    expect(containScale(500, 500, 1)).toBeCloseTo(1);
+    expect(containScale(0, 500, 1)).toBe(1);
+    expect(containScale(500, 500, 0)).toBe(1);
+  });
+});
+
 describe('clampTransform', () => {
-  it('clamps scale within MIN_SCALE (0.5) and MAX_SCALE (4)', () => {
-    expect(MIN_SCALE).toBe(0.5);
+  it('clamps scale within MIN_SCALE (0.1) and MAX_SCALE (5)', () => {
+    expect(MIN_SCALE).toBe(0.1);
+    expect(MAX_SCALE).toBe(5);
 
-    const below = clampTransform({ ...createTransform(), scale: 0.2 }, { width: 1, height: 1 });
-    expect(below.scale).toBe(0.5);
+    const below = clampTransform({ ...createTransform(), scale: 0.01 }, { width: 1, height: 1 });
+    expect(below.scale).toBe(0.1);
 
-    const atMin = clampTransform({ ...createTransform(), scale: 0.5 }, { width: 0.5, height: 0.5 });
-    expect(atMin.scale).toBe(0.5);
+    const atMin = clampTransform({ ...createTransform(), scale: 0.1 }, { width: 0.1, height: 0.1 });
+    expect(atMin.scale).toBe(0.1);
 
     const above = clampTransform({ ...createTransform(), scale: 9 }, { width: 1, height: 1 });
     expect(above.scale).toBe(MAX_SCALE);
-    expect(above.scale).toBe(4);
+    expect(above.scale).toBe(5);
   });
 
-  it('centers offsets while uncovered at scale 0.5', () => {
+  it('allows dragging even when uncovered at scale 0.5 while keeping at least 10% inside slot', () => {
     const draw = { width: 0.5, height: 0.5 };
+    // maxOffset = (0.5 + 1) / 2 - min(0.1, 0.25) = 0.75 - 0.1 = 0.65
     const clamped = clampTransform(
       { ...createTransform(), scale: 0.5, offsetX: 0.4, offsetY: -0.3 },
       draw,
     );
     expect(clamped.scale).toBe(0.5);
-    expect(clamped.offsetX).toBe(0);
-    expect(clamped.offsetY).toBe(0);
+    expect(clamped.offsetX).toBeCloseTo(0.4);
+    expect(clamped.offsetY).toBeCloseTo(-0.3);
+
+    const extreme = clampTransform(
+      { ...createTransform(), scale: 0.5, offsetX: 5, offsetY: -5 },
+      draw,
+    );
+    expect(extreme.offsetX).toBeCloseTo(0.65);
+    expect(extreme.offsetY).toBeCloseTo(-0.65);
   });
 
-  it('clamps offset at positive and negative edges', () => {
+  it('clamps offset at positive and negative edges while allowing full pan', () => {
     const draw = { width: 2, height: 1 };
+    // maxOffsetX = (2 + 1) / 2 - 0.1 = 1.4, maxOffsetY = (1 + 1) / 2 - 0.1 = 0.9
     const positiveClamp = clampTransform(
       { ...createTransform(), offsetX: 5, offsetY: 5 },
       draw,
     );
-    expect(positiveClamp.offsetX).toBeCloseTo(0.5);
-    expect(positiveClamp.offsetY).toBeCloseTo(0);
+    expect(positiveClamp.offsetX).toBeCloseTo(1.4);
+    expect(positiveClamp.offsetY).toBeCloseTo(0.9);
 
     const negativeClamp = clampTransform(
       { ...createTransform(), offsetX: -5, offsetY: -5 },
       draw,
     );
-    expect(negativeClamp.offsetX).toBeCloseTo(-0.5);
-    expect(negativeClamp.offsetY).toBeCloseTo(0);
+    expect(negativeClamp.offsetX).toBeCloseTo(-1.4);
+    expect(negativeClamp.offsetY).toBeCloseTo(-0.9);
   });
 
-  it('centers offset to 0 when bounding box is below 1', () => {
+  it('allows dragging within bounds when bounding box is below 1', () => {
+    // maxOffset = (0.8 + 1)/2 - 0.1 = 0.8
     const clamped = clampTransform(
       { ...createTransform(), offsetX: 0.3, offsetY: -0.4 },
       { width: 0.8, height: 0.8 },
     );
-    expect(clamped.offsetX).toBe(0);
-    expect(clamped.offsetY).toBe(0);
+    expect(clamped.offsetX).toBeCloseTo(0.3);
+    expect(clamped.offsetY).toBeCloseTo(-0.4);
   });
 
-  it('rotation expands bounding box and widens allowed offset range', () => {
+  it('rotation expands bounding box and widens allowed offset range using slotAspect', () => {
     const draw = { width: 1, height: 1 };
     const unrotated = clampTransform(
-      { ...createTransform(), offsetX: 0.1, rotation: 0 },
+      { ...createTransform(), offsetX: 1, rotation: 0 },
       draw,
+      1,
     );
-    expect(unrotated.offsetX).toBe(0);
+    expect(unrotated.offsetX).toBeCloseTo(0.9);
 
+    // At 45deg in square slot, bboxW = sqrt(2) ~ 1.414, maxOffsetX = (1.414+1)/2 - 0.1 ~ 1.107
     const rotated = clampTransform(
-      { ...createTransform(), offsetX: 0.1, rotation: Math.PI / 4 },
+      { ...createTransform(), offsetX: 1, rotation: Math.PI / 4 },
       draw,
+      1,
     );
-    expect(rotated.offsetX).toBeCloseTo(0.1);
+    expect(rotated.offsetX).toBeCloseTo(1);
+
+    // Non-square slotAspect (2:1): bboxW = 1*cos + (1/2)*sin
+    const wideSlotRotated = clampTransform(
+      { ...createTransform(), offsetX: 2, rotation: Math.PI / 2 },
+      draw,
+      2,
+    );
+    // At 90deg, bboxW = h / slotAspect = 0.5 -> maxOffsetX = (0.5+1)/2 - 0.1 = 0.65
+    expect(wideSlotRotated.offsetX).toBeCloseTo(0.65);
   });
 });
 
@@ -137,10 +181,16 @@ describe('isUncovered', () => {
     expect(isUncovered(transform, draw)).toBe(true);
   });
 
-  it('returns false at scale 1 (covers slot exactly)', () => {
+  it('returns false at scale 1 (covers slot exactly) when centered', () => {
     const transform = { ...createTransform(), scale: 1 };
     const draw = drawSizeInSlot(100, 100, 1, 1);
     expect(isUncovered(transform, draw)).toBe(false);
+  });
+
+  it('returns true at scale 1 when dragged off center', () => {
+    const transform = { ...createTransform(), scale: 1, offsetX: 0.1 };
+    const draw = drawSizeInSlot(100, 100, 1, 1);
+    expect(isUncovered(transform, draw)).toBe(true);
   });
 
   it('returns false at scale 2 (covers slot with margin)', () => {
@@ -198,8 +248,8 @@ describe('reduceTransform', () => {
       { type: 'drag', deltaX: 10, deltaY: 10 },
       context,
     );
-    expect(state.offsetX).toBeCloseTo(0.5);
-    expect(state.offsetY).toBeCloseTo(0);
+    expect(state.offsetX).toBeCloseTo(1.4);
+    expect(state.offsetY).toBeCloseTo(0.9);
   });
 
   it('sets absolute scale and resets NaN to MIN_SCALE', () => {
@@ -217,7 +267,7 @@ describe('reduceTransform', () => {
     );
     expect(nanScaled.scale).toBe(MIN_SCALE);
   });
-  it('clamps zoom out to MIN_SCALE (0.5) and keeps offsets centered when uncovered', () => {
+  it('clamps zoom out to MIN_SCALE (0.1) and allows dragging while uncovered', () => {
     const squareContext: TransformContext = {
       mediaWidth: 100,
       mediaHeight: 100,
@@ -235,19 +285,42 @@ describe('reduceTransform', () => {
 
     const belowMin = reduceTransform(
       createTransform(),
-      { type: 'scale', scale: 0.1 },
+      { type: 'scale', scale: 0.01 },
       squareContext,
     );
-    expect(belowMin.scale).toBe(0.5);
+    expect(belowMin.scale).toBe(0.1);
 
-    // Drag while uncovered should remain centered at 0
+    // Drag while uncovered should move freely within bounds
     const dragged = reduceTransform(
       zoomedOut,
       { type: 'drag', deltaX: 0.3, deltaY: -0.3 },
       squareContext,
     );
-    expect(dragged.offsetX).toBe(0);
-    expect(dragged.offsetY).toBe(0);
+    expect(dragged.offsetX).toBeCloseTo(0.3);
+    expect(dragged.offsetY).toBeCloseTo(-0.3);
+  });
+
+  it('supports setRotation and fit cover/contain modes', () => {
+    const rotated = reduceTransform(
+      createTransform(),
+      { type: 'setRotation', radians: -Math.PI / 4 },
+      context,
+    );
+    expect(rotated.rotation).toBeCloseTo((7 * Math.PI) / 4);
+
+    const draggedRotated = { ...rotated, offsetX: 0.3, offsetY: -0.2, scale: 2.5, flipX: true };
+    const containFit = reduceTransform(draggedRotated, { type: 'fit', mode: 'contain' }, context);
+    expect(containFit.offsetX).toBe(0);
+    expect(containFit.offsetY).toBe(0);
+    expect(containFit.scale).toBeCloseTo(0.5);
+    expect(containFit.flipX).toBe(true);
+    expect(containFit.rotation).toBeCloseTo((7 * Math.PI) / 4);
+
+    const coverFit = reduceTransform(containFit, { type: 'fit', mode: 'cover' }, context);
+    expect(coverFit.offsetX).toBe(0);
+    expect(coverFit.offsetY).toBe(0);
+    expect(coverFit.scale).toBe(1);
+    expect(coverFit.flipX).toBe(true);
   });
 
 

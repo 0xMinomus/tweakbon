@@ -210,7 +210,7 @@ describe('compositor drawFrame', () => {
     expect(drawCalls[1].args).toEqual([fakeTemplateSource, 0, 0, 500, 500]);
   });
 
-  it('draws the baked masked template exactly once when templateMask is present', () => {
+  it('draws the baked masked template and clips media to full frame when templateMask is present', () => {
     const ctx = createRecordingContext();
     const fakeBakedCanvas = {} as HTMLCanvasElement;
     vi.mocked(bakeMaskedTemplate).mockReturnValue(fakeBakedCanvas);
@@ -233,6 +233,9 @@ describe('compositor drawFrame', () => {
 
     expect(bakeMaskedTemplate).toHaveBeenCalledTimes(1);
     expect(bakeMaskedTemplate).toHaveBeenCalledWith(baseTemplate, mask);
+
+    const rectCall = ctx.calls.find((c) => c.method === 'rect');
+    expect(rectCall?.args).toEqual([0, 0, 500, 500]);
 
     const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
     expect(drawCalls).toHaveLength(2);
@@ -486,6 +489,21 @@ describe('compositor drawFrame', () => {
 
     const hasFill = ctx.calls.some((c) => c.method === 'fillRect' || c.method === 'fill');
     expect(hasFill).toBe(false);
+  });
+
+  it('fills uncovered rect slot when media is dragged off-edge even at scale 1', () => {
+    const ctx = createRecordingContext();
+    const input: FrameInput = {
+      template: baseTemplate,
+      media: baseMedia,
+      manifest: baseManifest,
+      transform: { ...defaultTransform, scale: 1, offsetY: 0.2 },
+    };
+
+    drawFrame(ctx, input, 500, 500);
+
+    const fillRectCall = ctx.calls.find((c) => c.method === 'fillRect');
+    expect(fillRectCall?.args).toEqual([50, 50, 400, 400]);
   });
 
   it('draws video user media directly when readyState is 2 or higher', () => {

@@ -3,7 +3,6 @@ import {
   useEffect,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type WheelEvent as ReactWheelEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { drawFrame } from '../features/render/compositor';
@@ -46,10 +45,20 @@ export function CanvasStage({
 
   const [isPlaying, setIsPlaying] = useState(true);
   const trimRef = useRef<VideoTrim | undefined>(trim);
+  const scaleRef = useRef<number>(transform.scale);
+  const onActionRef = useRef(onAction);
 
   useEffect(() => {
     trimRef.current = trim;
   }, [trim]);
+
+  useEffect(() => {
+    scaleRef.current = transform.scale;
+  }, [transform.scale]);
+
+  useEffect(() => {
+    onActionRef.current = onAction;
+  }, [onAction]);
 
   // Handle video media playback
   useEffect(() => {
@@ -138,15 +147,38 @@ export function CanvasStage({
       }
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            render();
+          })
+        : null;
+    resizeObserver?.observe(canvas);
+
     render();
 
     return () => {
       isMounted = false;
+      resizeObserver?.disconnect();
       if (animId !== null) {
         cancelAnimationFrame(animId);
       }
     };
   }, [template, media, manifest, transform, templateMask, templateChroma, trim]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.06 : 1 / 1.06;
+      onActionRef.current({ type: 'scale', scale: scaleRef.current * zoomFactor });
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener('wheel', onWheel);
+    };
+  }, []);
   // Pointer event handlers
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -209,13 +241,6 @@ export function CanvasStage({
     }
   };
 
-  // Wheel zoom
-  const handleWheel = (e: ReactWheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.05 : 0.95;
-    onAction({ type: 'scale', scale: transform.scale * zoomFactor });
-  };
-
   // Keyboard navigation
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
     const shiftMultiplier = e.shiftKey ? 10 : 1;
@@ -269,6 +294,8 @@ export function CanvasStage({
     transform.offsetY * 100,
   )} persen. Gunakan tombol panah untuk menggeser media.`;
 
+  const templateAspect = manifest.naturalHeight > 0 ? manifest.naturalWidth / manifest.naturalHeight : 1;
+
   return (
     <div
       ref={containerRef}
@@ -298,7 +325,7 @@ export function CanvasStage({
       )}
       <div
         style={{
-          width: '100%',
+          width: `min(100%, calc(74vh * ${templateAspect}))`,
           aspectRatio: `${manifest.naturalWidth} / ${manifest.naturalHeight}`,
           border: '3px solid var(--ink)',
           borderRadius: 'var(--radius)',
@@ -318,7 +345,6 @@ export function CanvasStage({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
-          onWheel={handleWheel}
           onKeyDown={handleKeyDown}
           style={{
             width: '100%',

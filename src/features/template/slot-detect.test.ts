@@ -144,4 +144,43 @@ describe('detectSlotFromAlpha', () => {
       height: 0.6,
     });
   });
+
+  it('computes exact bounds for an asymmetric hooked shape triggering union else-branch', () => {
+    const width = 100;
+    const height = 100;
+    const data = new Uint8ClampedArray(width * height * 4);
+    data.fill(255);
+
+    const clearPixel = (x: number, y: number) => {
+      data[(y * width + x) * 4 + 3] = 0;
+    };
+
+    // Top bridge: x=20..79, y=5..6 (maxX=79)
+    for (let y = 5; y <= 6; y++) {
+      for (let x = 20; x <= 79; x++) clearPixel(x, y);
+    }
+    // Left arm down to row 20: x=20..25, y=7..20
+    for (let y = 7; y <= 20; y++) {
+      for (let x = 20; x <= 25; x++) clearPixel(x, y);
+    }
+    // Larger right block: x=40..59, y=8..35 (maxX=59)
+    for (let y = 8; y <= 35; y++) {
+      for (let x = 40; x <= 59; x++) clearPixel(x, y);
+    }
+    // Connector at y=20 from left arm to right block: x=26..39, y=20
+    for (let x = 26; x <= 39; x++) clearPixel(x, 20);
+
+    const slot = detectSlotFromAlpha({ width, height, data });
+    expect(slot).toEqual({
+      x: 0.2,
+      y: 0.05,
+      width: 0.6,
+      height: 0.31,
+    });
+  });
+
+  it('returns null when largest transparent region is smaller than 1% of image', () => {
+    const mask = createBuffer(100, 100, { x: 10, y: 10, width: 9, height: 9 });
+    expect(detectSlotFromAlpha(mask)).toBeNull();
+  });
 });

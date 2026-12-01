@@ -42,10 +42,11 @@ export function Editor({ session, onBack }: EditorProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const uncovered = (() => {
     if (!media || !manifest) return false;
-    const slotAspect =
-      (manifest.slot.width * manifest.naturalWidth) / (manifest.slot.height * manifest.naturalHeight);
+    const slotW = manifest.slot.width * manifest.naturalWidth;
+    const slotH = manifest.slot.height * manifest.naturalHeight;
+    const slotAspect = slotH > 0 ? slotW / slotH : 1;
     const draw = drawSizeInSlot(media.width, media.height, slotAspect, transform.scale);
-    return isUncovered(transform, draw);
+    return isUncovered(transform, draw, slotAspect);
   })();
 
   const handleHeaderChangeTemplateClick = () => {
@@ -271,8 +272,10 @@ export function Editor({ session, onBack }: EditorProps) {
             mediaDuration={media?.kind === 'video' ? media.duration : undefined}
             trim={trim}
             onZoom={(newScale) => dispatchTransform({ type: 'scale', scale: newScale })}
-            onFit={() => dispatchTransform({ type: 'scale', scale: 1 })}
+            onFit={() => dispatchTransform({ type: 'fit', mode: 'cover' })}
+            onFitContain={() => dispatchTransform({ type: 'fit', mode: 'contain' })}
             onRotate={(deltaRadians) => dispatchTransform({ type: 'rotate', deltaRadians })}
+            onSetRotation={(radians) => dispatchTransform({ type: 'setRotation', radians })}
             onFlip={() => dispatchTransform({ type: 'flip' })}
             onReset={() => dispatchTransform({ type: 'reset' })}
             onOpenTemplateBackground={() => setOpenPanel((prev) => (prev === 'template' ? 'none' : 'template'))}

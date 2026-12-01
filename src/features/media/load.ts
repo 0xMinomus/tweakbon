@@ -257,7 +257,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
         width,
         height,
         data: imageData.data,
-      });
+      }, 240);
       const needsHole = slot === null;
 
       const manifest: TemplateManifest = {
@@ -307,7 +307,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
 
   if (isImageFile(file)) {
     const objectUrl = URL.createObjectURL(file);
-    const bitmap = await createImageBitmap(file).catch((err: unknown) => {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch((err: unknown) => {
       URL.revokeObjectURL(objectUrl);
       throw new Error('Gagal membaca file gambar.', { cause: err });
     });
@@ -344,7 +344,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
       width,
       height,
       data: imageData.data,
-    });
+    }, 240);
     const needsHole = slot === null;
 
     let released = false;

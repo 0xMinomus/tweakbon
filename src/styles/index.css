@@ -509,6 +509,82 @@ html.cursor-plane-active *::-moz-range-track {
   }
 }
 
+/* ---------- Editor workspace & sticky stage ---------- */
+.editor-workspace {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.editor-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 900px) {
+  .editor-workspace {
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 380px);
+    gap: 28px;
+  }
+
+  .editor-stage-col {
+    position: sticky;
+    top: 20px;
+  }
+}
+
+.editor-drop-overlay {
+  position: fixed;
+  inset: 16px;
+  z-index: 900;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(192, 247, 254, 0.88);
+  border: 4px dashed var(--ink);
+  border-radius: var(--radius);
+}
+
+.editor-drop-overlay-card {
+  background-color: var(--sun);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 20px 28px;
+  font-size: 18px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-align: center;
+}
+
+.shortcuts-details {
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background-color: var(--paper);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.shortcuts-details summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  user-select: none;
+}
+
+.shortcuts-details-body {
+  padding: 0 12px 10px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-reveal,
   .anim-hero-title,

@@ -1,4 +1,4 @@
-import { useState, useRef, type ChangeEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, type ChangeEvent, type DragEvent } from 'react';
 import type { EditorSession } from './useEditorSession';
 import { exportStill, exportMotion } from '../features/export/export';
 import type { FrameInput } from '../features/render/compositor';
@@ -13,12 +13,33 @@ export interface EditorProps {
   onBack: () => void;
 }
 
+function isTextEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA') return true;
+  if (target.tagName === 'INPUT') {
+    const inputType = (target as HTMLInputElement).type;
+    return !['range', 'checkbox', 'radio', 'button', 'submit', 'file'].includes(inputType);
+  }
+  return false;
+}
+
+function isSupportedMediaFile(file: File): boolean {
+  return (
+    file.type.startsWith('image/') ||
+    file.type.startsWith('video/') ||
+    /\.(jpe?g|png|webp|avif|gif|mp4|webm|mov|m4v)$/i.test(file.name)
+  );
+}
+
 export function Editor({ session, onBack }: EditorProps) {
   const {
     media,
     template,
     manifest,
     transform,
+    canUndo,
+    canRedo,
     templateChroma,
     templateMask,
     templateNeedsHole,
@@ -33,13 +54,139 @@ export function Editor({ session, onBack }: EditorProps) {
     setTemplateMask,
     setTrim,
     dispatchTransform,
+    undo,
+    redo,
+    beginInteraction,
+    endInteraction,
+    clearError,
   } = session;
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportToast, setExportToast] = useState<string | null>(null);
+  const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [openPanel, setOpenPanel] = useState<'none' | 'template'>('none');
 
   const templateInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef<number>(0);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showExportToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setExportToast(message);
+    toastTimerRef.current = window.setTimeout(() => {
+      setExportToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isTextEditableTarget(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [redo, undo]);
+
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (isTextEditableTarget(e.target)) return;
+      const clipboard = e.clipboardData;
+      if (!clipboard) return;
+
+      let imageFile: File | null = null;
+      for (const item of Array.from(clipboard.items)) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          imageFile = item.getAsFile();
+          if (imageFile) break;
+        }
+      }
+      if (!imageFile) {
+        for (const file of Array.from(clipboard.files)) {
+          if (file.type.startsWith('image/')) {
+            imageFile = file;
+            break;
+          }
+        }
+      }
+
+      if (!imageFile) return;
+
+      e.preventDefault();
+      clearError();
+      setExportError(null);
+      void setMedia(imageFile);
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => {
+      window.removeEventListener('paste', handlePaste);
+    };
+  }, [clearError, setMedia]);
+
+  const handleWorkspaceDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleWorkspaceDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+  };
+
+  const handleWorkspaceDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleWorkspaceDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+
+    if (!isSupportedMediaFile(file)) {
+      setExportError('Gunakan file foto atau video untuk mengganti media.');
+      return;
+    }
+
+    clearError();
+    setExportError(null);
+    void setMedia(file);
+  };
   const uncovered = (() => {
     if (!media || !manifest) return false;
     const slotW = manifest.slot.width * manifest.naturalWidth;
@@ -108,6 +255,7 @@ export function Editor({ session, onBack }: EditorProps) {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      showExportToast('Berhasil diunduh!');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor gambar';
       setExportError(msg);
@@ -137,6 +285,7 @@ export function Editor({ session, onBack }: EditorProps) {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      showExportToast('Berhasil diunduh!');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor video';
       setExportError(msg);
@@ -145,7 +294,20 @@ export function Editor({ session, onBack }: EditorProps) {
     }
   };
   return (
-    <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div
+      className="container"
+      style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}
+      onDragEnter={handleWorkspaceDragEnter}
+      onDragOver={handleWorkspaceDragOver}
+      onDragLeave={handleWorkspaceDragLeave}
+      onDrop={handleWorkspaceDrop}
+    >
+      {isDragOver && (
+        <div className="editor-drop-overlay" aria-hidden="true">
+          <div className="editor-drop-overlay-card">Lepas untuk ganti foto/video</div>
+        </div>
+      )}
+
       {/* Top navigation bar */}
       <header
         style={{
@@ -165,7 +327,29 @@ export function Editor({ session, onBack }: EditorProps) {
           <span style={{ fontSize: '20px', fontWeight: 900 }}>TWEAKBON</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={undo}
+            disabled={!canUndo}
+            title="Urungkan (Ctrl+Z)"
+            aria-label="Urungkan perubahan"
+          >
+            Urungkan
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={redo}
+            disabled={!canRedo}
+            title="Ulangi (Ctrl+Shift+Z)"
+            aria-label="Ulangi perubahan"
+          >
+            Ulangi
+          </Button>
           <Button type="button" variant="sky" size="sm" onClick={handleHeaderChangeTemplateClick}>
             Ganti template
           </Button>
@@ -190,6 +374,26 @@ export function Editor({ session, onBack }: EditorProps) {
         tabIndex={-1}
       />
 
+      {/* Export success toast */}
+      {exportToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: '10px 16px',
+            backgroundColor: 'var(--mint)',
+            border: '3px solid var(--ink)',
+            borderRadius: 'var(--radius)',
+            boxShadow: '3px 3px 0 var(--ink)',
+            fontWeight: 800,
+            fontSize: '14px',
+            color: 'var(--ink)',
+          }}
+        >
+          {exportToast}
+        </div>
+      )}
+
       {/* Inline errors */}
       {(error || exportError) && (
         <div
@@ -210,27 +414,42 @@ export function Editor({ session, onBack }: EditorProps) {
       )}
 
       {/* Main editor work area */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '32px',
-          alignItems: 'start',
-        }}
-      >
+      <div className="editor-workspace">
         {/* Canvas preview stage */}
-        <section aria-label="Pratinjau twibbon" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <section aria-label="Pratinjau twibbon" className="editor-stage-col">
           {template && media && manifest ? (
-            <CanvasStage
-              template={template}
-              media={media}
-              manifest={manifest}
-              transform={transform}
-              templateMask={templateMask}
-              templateChroma={templateChroma}
-              trim={trim}
-              onAction={dispatchTransform}
-            />
+            <>
+              <CanvasStage
+                template={template}
+                media={media}
+                manifest={manifest}
+                transform={transform}
+                templateMask={templateMask}
+                templateChroma={templateChroma}
+                trim={trim}
+                onAction={dispatchTransform}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  border: '2px solid var(--ink)',
+                  borderRadius: 'var(--radius)',
+                  backgroundColor: 'var(--paper)',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                }}
+              >
+                <span>
+                  {manifest.name} · {manifest.naturalWidth} × {manifest.naturalHeight} px
+                </span>
+                <span style={{ opacity: 0.75 }}>Tarik foto/video baru ke sini atau tempel dengan Ctrl+V</span>
+              </div>
+            </>
           ) : (
             <div
               style={{
@@ -278,6 +497,8 @@ export function Editor({ session, onBack }: EditorProps) {
             onSetRotation={(radians) => dispatchTransform({ type: 'setRotation', radians })}
             onFlip={() => dispatchTransform({ type: 'flip' })}
             onReset={() => dispatchTransform({ type: 'reset' })}
+            onInteractionStart={beginInteraction}
+            onInteractionEnd={endInteraction}
             onOpenTemplateBackground={() => setOpenPanel((prev) => (prev === 'template' ? 'none' : 'template'))}
             onChangeTrim={setTrim}
             onDownloadStill={handleDownloadStill}

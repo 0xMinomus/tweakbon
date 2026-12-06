@@ -48,6 +48,7 @@ export function App() {
           <Hero
             manifest={session.manifest}
             media={session.media}
+            isLoading={session.isLoading}
             errorMessage={error}
             onClearError={clearError}
             onSelectCustomTemplate={handleSelectCustomTemplate}

@@ -25,6 +25,7 @@ function createRecordingContext() {
   const ctx = {
     calls,
     fillStyle: '',
+    globalAlpha: 1,
     clearRect: (x: number, y: number, w: number, h: number) => {
       calls.push({ method: 'clearRect', args: [x, y, w, h] });
     },
@@ -68,7 +69,7 @@ function createRecordingContext() {
       calls.push({ method: 'scale', args: [x, y] });
     },
     drawImage: (...args: unknown[]) => {
-      calls.push({ method: 'drawImage', args });
+      calls.push({ method: 'drawImage', args: [...args, ctx.globalAlpha] });
     },
   } as unknown as CanvasRenderingContext2D & { calls: RecordedCall[] };
 
@@ -148,8 +149,11 @@ describe('compositor drawFrame', () => {
 
     expect(ctx.calls[mediaDrawIdx].args[0]).toBe(fakeMediaSource);
 
+    const rectCall = ctx.calls.find((c) => c.method === 'rect');
+    expect(rectCall?.args).toEqual([0, 0, 500, 500]);
+
     const templateCall = ctx.calls[templateDrawIdx];
-    expect(templateCall.args).toEqual([fakeTemplateSource, 0, 0, 500, 500]);
+    expect(templateCall.args).toEqual([fakeTemplateSource, 0, 0, 500, 500, 1]);
     expect(templateDrawIdx).toBe(ctx.calls.length - 1);
   });
 
@@ -207,7 +211,7 @@ describe('compositor drawFrame', () => {
     const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
     expect(drawCalls).toHaveLength(2);
     expect(drawCalls[0].args[0]).toBe(fakeMediaSource);
-    expect(drawCalls[1].args).toEqual([fakeTemplateSource, 0, 0, 500, 500]);
+    expect(drawCalls[1].args).toEqual([fakeTemplateSource, 0, 0, 500, 500, 1]);
   });
 
   it('draws the baked masked template and clips media to full frame when templateMask is present', () => {
@@ -240,7 +244,7 @@ describe('compositor drawFrame', () => {
     const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
     expect(drawCalls).toHaveLength(2);
     expect(drawCalls[0].args[0]).toBe(fakeMediaSource);
-    expect(drawCalls[1].args).toEqual([fakeBakedCanvas, 0, 0, 500, 500]);
+    expect(drawCalls[1].args).toEqual([fakeBakedCanvas, 0, 0, 500, 500, 1]);
   });
 
   it('keys the video template and draws media plain behind it when templateChroma.enabled is true', () => {
@@ -324,7 +328,7 @@ describe('compositor drawFrame', () => {
     const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
     expect(drawCalls).toHaveLength(2);
     expect(drawCalls[0].args[0]).toBe(fakeMediaSource);
-    expect(drawCalls[1].args).toEqual([fakeVideo, 0, 0, 400, 400]);
+    expect(drawCalls[1].args).toEqual([fakeVideo, 0, 0, 400, 400, 1]);
   });
 
   it('draws no template layer when video template readyState is less than 2', () => {
@@ -378,7 +382,7 @@ describe('compositor drawFrame', () => {
     const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
     expect(drawCalls).toHaveLength(2);
     expect(drawCalls[0].args[0]).toBe(fakeMediaSource);
-    expect(drawCalls[1].args).toEqual([fakeVideo, 0, 0, 400, 400]);
+    expect(drawCalls[1].args).toEqual([fakeVideo, 0, 0, 400, 400, 1]);
   });
 
   it('applies rotation, flipX, and translation transform', () => {
@@ -427,7 +431,7 @@ describe('compositor drawFrame', () => {
     expect(ctx.calls).toHaveLength(0);
   });
 
-  it('fills uncovered rect slot with #FFF8EC before media draw', () => {
+  it('defaults to transparent backdrop (no fill) even when uncovered', () => {
     const ctx = createRecordingContext();
     const input: FrameInput = {
       template: baseTemplate,
@@ -437,18 +441,44 @@ describe('compositor drawFrame', () => {
     };
 
     drawFrame(ctx, input, 500, 500);
+    expect(ctx.calls.some((c) => c.method === 'fillRect' || c.method === 'fill')).toBe(false);
 
-    expect(ctx.fillStyle).toBe('#FFF8EC');
-    const fillRectIdx = ctx.calls.findIndex((c) => c.method === 'fillRect');
-    const clipIdx = ctx.calls.findIndex((c) => c.method === 'clip');
-    const mediaDrawIdx = ctx.calls.findIndex((c) => c.method === 'drawImage');
-
-    expect(fillRectIdx).toBeGreaterThan(clipIdx);
-    expect(fillRectIdx).toBeLessThan(mediaDrawIdx);
-    expect(ctx.calls[fillRectIdx].args).toEqual([50, 50, 400, 400]);
+    const ctxExplicit = createRecordingContext();
+    drawFrame(ctxExplicit, { ...input, backdrop: 'transparent' }, 500, 500);
+    expect(ctxExplicit.calls.some((c) => c.method === 'fillRect' || c.method === 'fill')).toBe(false);
   });
 
-  it('fills uncovered polygon slot with #FFF8EC before media draw', () => {
+  it('fills full frame with white, black, or cream when backdrop is configured', () => {
+    const cases: Array<{ mode: 'white' | 'black' | 'cream'; color: string }> = [
+      { mode: 'white', color: '#FFFFFF' },
+      { mode: 'black', color: '#000000' },
+      { mode: 'cream', color: '#FFF8EC' },
+    ];
+
+    for (const { mode, color } of cases) {
+      const ctx = createRecordingContext();
+      const input: FrameInput = {
+        template: baseTemplate,
+        media: baseMedia,
+        manifest: baseManifest,
+        transform: { ...defaultTransform, scale: 0.5 },
+        backdrop: mode,
+      };
+
+      drawFrame(ctx, input, 500, 500);
+
+      expect(ctx.fillStyle).toBe(color);
+      const fillRectIdx = ctx.calls.findIndex((c) => c.method === 'fillRect');
+      const clipIdx = ctx.calls.findIndex((c) => c.method === 'clip');
+      const mediaDrawIdx = ctx.calls.findIndex((c) => c.method === 'drawImage');
+
+      expect(fillRectIdx).toBeGreaterThan(clipIdx);
+      expect(fillRectIdx).toBeLessThan(mediaDrawIdx);
+      expect(ctx.calls[fillRectIdx].args).toEqual([0, 0, 500, 500]);
+    }
+  });
+
+  it('fills polygon slot when slotPolygon is defined and backdrop is non-transparent', () => {
     const ctx = createRecordingContext();
     const manifestWithPolygon: TemplateManifest = {
       ...baseManifest,
@@ -463,6 +493,7 @@ describe('compositor drawFrame', () => {
       media: baseMedia,
       manifest: manifestWithPolygon,
       transform: { ...defaultTransform, scale: 0.5 },
+      backdrop: 'cream',
     };
 
     drawFrame(ctx, input, 1000, 1000);
@@ -476,34 +507,61 @@ describe('compositor drawFrame', () => {
     expect(fillIdx).toBeLessThan(mediaDrawIdx);
   });
 
-  it('does not fill background when media covers slot', () => {
+  it('applies clamped templateOpacity via save/restore around template draw', () => {
     const ctx = createRecordingContext();
-    const input: FrameInput = {
-      template: baseTemplate,
-      media: baseMedia,
-      manifest: baseManifest,
-      transform: { ...defaultTransform, scale: 1 },
-    };
+    drawFrame(
+      ctx,
+      {
+        template: baseTemplate,
+        media: baseMedia,
+        manifest: baseManifest,
+        transform: defaultTransform,
+        templateOpacity: 0.4,
+      },
+      500,
+      500,
+    );
 
-    drawFrame(ctx, input, 500, 500);
+    const saveCalls = ctx.calls.filter((c) => c.method === 'save');
+    const restoreCalls = ctx.calls.filter((c) => c.method === 'restore');
+    expect(saveCalls).toHaveLength(2);
+    expect(restoreCalls).toHaveLength(2);
 
-    const hasFill = ctx.calls.some((c) => c.method === 'fillRect' || c.method === 'fill');
-    expect(hasFill).toBe(false);
-  });
+    const drawCalls = ctx.calls.filter((c) => c.method === 'drawImage');
+    expect(drawCalls[0].args[5]).toBe(1);
+    expect(drawCalls[1].args[5]).toBe(0.4);
 
-  it('fills uncovered rect slot when media is dragged off-edge even at scale 1', () => {
-    const ctx = createRecordingContext();
-    const input: FrameInput = {
-      template: baseTemplate,
-      media: baseMedia,
-      manifest: baseManifest,
-      transform: { ...defaultTransform, scale: 1, offsetY: 0.2 },
-    };
+    // Clamps below 0 and above 1
+    const ctxLow = createRecordingContext();
+    drawFrame(
+      ctxLow,
+      {
+        template: baseTemplate,
+        media: baseMedia,
+        manifest: baseManifest,
+        transform: defaultTransform,
+        templateOpacity: -0.5,
+      },
+      500,
+      500,
+    );
+    expect(ctxLow.calls.filter((c) => c.method === 'drawImage')[1].args[5]).toBe(0);
 
-    drawFrame(ctx, input, 500, 500);
-
-    const fillRectCall = ctx.calls.find((c) => c.method === 'fillRect');
-    expect(fillRectCall?.args).toEqual([50, 50, 400, 400]);
+    const ctxHigh = createRecordingContext();
+    drawFrame(
+      ctxHigh,
+      {
+        template: baseTemplate,
+        media: baseMedia,
+        manifest: baseManifest,
+        transform: defaultTransform,
+        templateOpacity: 1.5,
+      },
+      500,
+      500,
+    );
+    expect(ctxHigh.calls.filter((c) => c.method === 'save')).toHaveLength(1);
+    expect(ctxHigh.calls.filter((c) => c.method === 'drawImage')[1].args[5]).toBe(1);
   });
 
   it('draws video user media directly when readyState is 2 or higher', () => {

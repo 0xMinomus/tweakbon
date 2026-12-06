@@ -1,16 +1,30 @@
 import type { DrawSize, TransformState } from '../../types/editor';
 
 export const MIN_SCALE = 0.1;
-export const MAX_SCALE = 5;
+export const MAX_SCALE = 6;
 
 export type TransformAction =
   | { type: 'drag'; deltaX: number; deltaY: number }
   | { type: 'scale'; scale: number }
+  | { type: 'zoomAt'; scale: number; anchorX: number; anchorY: number }
   | { type: 'rotate'; deltaRadians: number }
   | { type: 'setRotation'; radians: number }
   | { type: 'fit'; mode: 'cover' | 'contain' }
+  | { type: 'center' }
   | { type: 'flip' }
   | { type: 'reset' };
+
+export interface SnapOptions {
+  snapCenter?: boolean;
+  snapAngle?: boolean;
+}
+
+export interface SnapResult {
+  state: TransformState;
+  snappedX: boolean;
+  snappedY: boolean;
+  snappedAngle: boolean;
+}
 
 export interface TransformContext {
   mediaWidth: number;
@@ -201,6 +215,32 @@ export function reduceTransform(
       return clampTransform({ ...state, scale: nextScale }, draw, context.slotAspect);
     }
 
+    case 'zoomAt': {
+      const prevScale = Number.isFinite(state.scale)
+        ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, state.scale))
+        : MIN_SCALE;
+      const targetScale = Number.isFinite(action.scale) ? action.scale : MIN_SCALE;
+      const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, targetScale));
+      const anchorX = Number.isFinite(action.anchorX) ? action.anchorX : 0;
+      const anchorY = Number.isFinite(action.anchorY) ? action.anchorY : 0;
+      const prevX = Number.isFinite(state.offsetX) ? state.offsetX : 0;
+      const prevY = Number.isFinite(state.offsetY) ? state.offsetY : 0;
+      const ratio = nextScale / prevScale;
+      const offsetX = anchorX - (anchorX - prevX) * ratio;
+      const offsetY = anchorY - (anchorY - prevY) * ratio;
+      const draw = drawSizeInSlot(
+        context.mediaWidth,
+        context.mediaHeight,
+        context.slotAspect,
+        nextScale,
+      );
+      return clampTransform(
+        { ...state, scale: nextScale, offsetX, offsetY },
+        draw,
+        context.slotAspect,
+      );
+    }
+
     case 'rotate': {
       const delta = Number.isFinite(action.deltaRadians) ? action.deltaRadians : 0;
       const current = Number.isFinite(state.rotation) ? state.rotation : 0;
@@ -248,6 +288,16 @@ export function reduceTransform(
       );
     }
 
+    case 'center': {
+      const draw = drawSizeInSlot(
+        context.mediaWidth,
+        context.mediaHeight,
+        context.slotAspect,
+        state.scale,
+      );
+      return clampTransform({ ...state, offsetX: 0, offsetY: 0 }, draw, context.slotAspect);
+    }
+
     case 'flip': {
       const draw = drawSizeInSlot(
         context.mediaWidth,
@@ -258,4 +308,54 @@ export function reduceTransform(
       return clampTransform({ ...state, flipX: !state.flipX }, draw, context.slotAspect);
     }
   }
+}
+
+const CENTER_SNAP_THRESHOLD = 0.018;
+const ANGLE_SNAP_THRESHOLD = (2.5 * Math.PI) / 180;
+const CARDINAL_ANGLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, 2 * Math.PI];
+
+export function snapTransform(state: TransformState, options?: SnapOptions): SnapResult {
+  const snapCenter = options?.snapCenter ?? true;
+  const snapAngle = options?.snapAngle ?? true;
+
+  let offsetX = Number.isFinite(state.offsetX) ? state.offsetX : 0;
+  let offsetY = Number.isFinite(state.offsetY) ? state.offsetY : 0;
+  let rotation = normalizeRotation(state.rotation);
+
+  let snappedX = false;
+  let snappedY = false;
+  let snappedAngle = false;
+
+  if (snapCenter) {
+    if (Math.abs(offsetX) <= CENTER_SNAP_THRESHOLD) {
+      offsetX = 0;
+      snappedX = true;
+    }
+    if (Math.abs(offsetY) <= CENTER_SNAP_THRESHOLD) {
+      offsetY = 0;
+      snappedY = true;
+    }
+  }
+
+  if (snapAngle) {
+    for (const target of CARDINAL_ANGLES) {
+      if (Math.abs(rotation - target) <= ANGLE_SNAP_THRESHOLD) {
+        rotation = target >= 2 * Math.PI ? 0 : target;
+        snappedAngle = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    state: {
+      ...state,
+      offsetX,
+      offsetY,
+      rotation,
+    },
+    snappedX,
+    snappedY,
+    snappedAngle,
+  };
 }

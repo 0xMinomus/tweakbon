@@ -8,6 +8,7 @@ import {
   drawSizeInSlot,
   isUncovered,
   reduceTransform,
+  snapTransform,
   type TransformContext,
 } from './transform';
 import type { TransformState } from '../../types/editor';
@@ -84,9 +85,9 @@ describe('containScale', () => {
 });
 
 describe('clampTransform', () => {
-  it('clamps scale within MIN_SCALE (0.1) and MAX_SCALE (5)', () => {
+  it('clamps scale within MIN_SCALE (0.1) and MAX_SCALE (6)', () => {
     expect(MIN_SCALE).toBe(0.1);
-    expect(MAX_SCALE).toBe(5);
+    expect(MAX_SCALE).toBe(6);
 
     const below = clampTransform({ ...createTransform(), scale: 0.01 }, { width: 1, height: 1 });
     expect(below.scale).toBe(0.1);
@@ -94,9 +95,12 @@ describe('clampTransform', () => {
     const atMin = clampTransform({ ...createTransform(), scale: 0.1 }, { width: 0.1, height: 0.1 });
     expect(atMin.scale).toBe(0.1);
 
+    const atSix = clampTransform({ ...createTransform(), scale: 6 }, { width: 1, height: 1 });
+    expect(atSix.scale).toBe(6);
+
     const above = clampTransform({ ...createTransform(), scale: 9 }, { width: 1, height: 1 });
     expect(above.scale).toBe(MAX_SCALE);
-    expect(above.scale).toBe(5);
+    expect(above.scale).toBe(6);
   });
 
   it('allows dragging even when uncovered at scale 0.5 while keeping at least 10% inside slot', () => {
@@ -369,5 +373,130 @@ describe('reduceTransform', () => {
 
     state = reduceTransform(state, { type: 'reset' }, context);
     expect(state).toEqual(createTransform());
+  });
+
+  it('zooms around anchorX/anchorY proportionally and uses actual clamped scale', () => {
+    const start: TransformState = {
+      offsetX: 0.1,
+      offsetY: -0.05,
+      scale: 2,
+      rotation: 0,
+      flipX: false,
+    };
+
+    // Zoom from scale 2 -> 4 around anchor (0.25, 0.15)
+    // ratio = 4 / 2 = 2
+    // nextX = 0.25 - (0.25 - 0.1) * 2 = -0.05
+    // nextY = 0.15 - (0.15 - (-0.05)) * 2 = -0.25
+    const zoomedIn = reduceTransform(
+      start,
+      { type: 'zoomAt', scale: 4, anchorX: 0.25, anchorY: 0.15 },
+      context,
+    );
+    expect(zoomedIn.scale).toBe(4);
+    expect(zoomedIn.offsetX).toBeCloseTo(-0.05);
+    expect(zoomedIn.offsetY).toBeCloseTo(-0.25);
+
+    // Zooming past MAX_SCALE (6) uses actual clamped scale (6), ratio = 6 / 2 = 3
+    const clampedZoom = reduceTransform(
+      start,
+      { type: 'zoomAt', scale: 10, anchorX: 0.2, anchorY: 0 },
+      context,
+    );
+    expect(clampedZoom.scale).toBe(6);
+    expect(clampedZoom.offsetX).toBeCloseTo(0.2 - (0.2 - 0.1) * 3);
+    expect(clampedZoom.offsetY).toBeCloseTo(0 - (0 - -0.05) * 3);
+  });
+
+  it('centers offsets while preserving scale, rotation, and flipX', () => {
+    const start: TransformState = {
+      offsetX: 0.4,
+      offsetY: -0.3,
+      scale: 2.5,
+      rotation: Math.PI / 6,
+      flipX: true,
+    };
+
+    const centered = reduceTransform(start, { type: 'center' }, context);
+    expect(centered).toEqual({
+      offsetX: 0,
+      offsetY: 0,
+      scale: 2.5,
+      rotation: Math.PI / 6,
+      flipX: true,
+    });
+  });
+});
+
+describe('snapTransform', () => {
+  it('snaps offsetX and offsetY within 0.018 of center', () => {
+    const inside = snapTransform({
+      ...createTransform(),
+      offsetX: 0.015,
+      offsetY: -0.018,
+    });
+    expect(inside.snappedX).toBe(true);
+    expect(inside.snappedY).toBe(true);
+    expect(inside.state.offsetX).toBe(0);
+    expect(inside.state.offsetY).toBe(0);
+
+    const outside = snapTransform({
+      ...createTransform(),
+      offsetX: 0.02,
+      offsetY: -0.019,
+    });
+    expect(outside.snappedX).toBe(false);
+    expect(outside.snappedY).toBe(false);
+    expect(outside.state.offsetX).toBe(0.02);
+    expect(outside.state.offsetY).toBe(-0.019);
+  });
+
+  it('snaps rotation within 2.5 degrees of 90-degree multiples including 360->0 wrap', () => {
+    const deg = Math.PI / 180;
+
+    const near90 = snapTransform({ ...createTransform(), rotation: 92 * deg });
+    expect(near90.snappedAngle).toBe(true);
+    expect(near90.state.rotation).toBeCloseTo(Math.PI / 2);
+
+    const near180 = snapTransform({ ...createTransform(), rotation: 178 * deg });
+    expect(near180.snappedAngle).toBe(true);
+    expect(near180.state.rotation).toBeCloseTo(Math.PI);
+
+    const near270 = snapTransform({ ...createTransform(), rotation: 272.4 * deg });
+    expect(near270.snappedAngle).toBe(true);
+    expect(near270.state.rotation).toBeCloseTo((3 * Math.PI) / 2);
+
+    const near360 = snapTransform({ ...createTransform(), rotation: 358 * deg });
+    expect(near360.snappedAngle).toBe(true);
+    expect(near360.state.rotation).toBe(0);
+
+    const outside = snapTransform({ ...createTransform(), rotation: 93 * deg });
+    expect(outside.snappedAngle).toBe(false);
+    expect(outside.state.rotation).toBeCloseTo(93 * deg);
+  });
+
+  it('respects snapCenter and snapAngle flags', () => {
+    const deg = Math.PI / 180;
+    const state: TransformState = {
+      offsetX: 0.01,
+      offsetY: -0.01,
+      scale: 1,
+      rotation: 91 * deg,
+      flipX: false,
+    };
+
+    const onlyAngle = snapTransform(state, { snapCenter: false });
+    expect(onlyAngle.snappedX).toBe(false);
+    expect(onlyAngle.snappedY).toBe(false);
+    expect(onlyAngle.snappedAngle).toBe(true);
+    expect(onlyAngle.state.offsetX).toBe(0.01);
+    expect(onlyAngle.state.rotation).toBeCloseTo(Math.PI / 2);
+
+    const onlyCenter = snapTransform(state, { snapAngle: false });
+    expect(onlyCenter.snappedX).toBe(true);
+    expect(onlyCenter.snappedY).toBe(true);
+    expect(onlyCenter.snappedAngle).toBe(false);
+    expect(onlyCenter.state.offsetX).toBe(0);
+    expect(onlyCenter.state.rotation).toBeCloseTo(91 * deg);
   });
 });

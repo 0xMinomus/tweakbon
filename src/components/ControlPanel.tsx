@@ -653,7 +653,6 @@ export function ControlPanel({
                     onClick={() => {
                       setSelectedFormat(opt.value);
                       setMenuOpen(false);
-                      onDownloadStill(opt.value);
                     }}
                   >
                     <span style={{ fontSize: '14px', fontWeight: 900 }}>{opt.label}</span>

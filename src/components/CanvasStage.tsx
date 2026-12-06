@@ -117,7 +117,7 @@ export function CanvasStage({
   const isSnapEnabled = snapEnabled ?? localSnap;
   const isPeekActive = (isPeeking ?? localPeek) || spacePeek;
 
-  // Latest-value refs for event listeners
+  // Latest-value refs for event listeners and rAF rendering
   const trimRef = useRef<VideoTrim | undefined>(trim);
   const transformRef = useRef<TransformState>(transform);
   const manifestRef = useRef<TemplateManifest>(manifest);
@@ -125,6 +125,28 @@ export function CanvasStage({
   const onInteractionStartRef = useRef(onInteractionStart);
   const onInteractionEndRef = useRef(onInteractionEnd);
   const isSnapEnabledRef = useRef(isSnapEnabled);
+
+  const canvasSizeRef = useRef<{
+    cssW: number;
+    cssH: number;
+    targetW: number;
+    targetH: number;
+    dpr: number;
+  }>({ cssW: 0, cssH: 0, targetW: 0, targetH: 0, dpr: 1 });
+
+  const renderStateRef = useRef({
+    template,
+    media,
+    manifest,
+    transform,
+    templateMask,
+    templateChroma,
+    trim,
+    backdrop,
+    isPeekActive,
+  });
+
+  const pendingRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     trimRef.current = trim;
@@ -174,6 +196,10 @@ export function CanvasStage({
 
   useEffect(() => {
     return () => {
+      if (pendingRafRef.current !== null) {
+        cancelAnimationFrame(pendingRafRef.current);
+        pendingRafRef.current = null;
+      }
       if (wheelEndTimerRef.current !== null) {
         window.clearTimeout(wheelEndTimerRef.current);
         wheelEndTimerRef.current = null;
@@ -267,113 +293,170 @@ export function CanvasStage({
     }
   };
 
-  // Render on transform/peek change or continuously for video
+  const renderOnce = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { targetW, targetH, dpr } = canvasSizeRef.current;
+    const state = renderStateRef.current;
+
+    if (targetW > 0 && targetH > 0) {
+      drawFrame(
+        ctx,
+        {
+          template: state.template,
+          media: state.media,
+          manifest: state.manifest,
+          transform: state.transform,
+          templateMask: state.templateMask,
+          templateChroma: state.templateChroma,
+          trim: state.trim,
+          backdrop: state.backdrop,
+          templateOpacity: state.isPeekActive ? 0.35 : 1,
+        },
+        targetW,
+        targetH,
+      );
+
+      if (state.isPeekActive && state.media.width > 0 && state.media.height > 0) {
+        const slot = state.manifest.slot;
+        const slotX = slot.x * targetW;
+        const slotY = slot.y * targetH;
+        const slotW = slot.width * targetW;
+        const slotH = slot.height * targetH;
+
+        ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2 * dpr;
+        ctx.setLineDash([8 * dpr, 5 * dpr]);
+        const polygon = state.manifest.slotPolygon;
+        if (polygon && polygon.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(polygon[0].x * targetW, polygon[0].y * targetH);
+          for (let i = 1; i < polygon.length; i++) {
+            ctx.lineTo(polygon[i].x * targetW, polygon[i].y * targetH);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(slotX, slotY, slotW, slotH);
+        }
+        ctx.restore();
+      }
+    }
+
+    if (state.media.kind === 'video') {
+      const video = state.media.source;
+      const currentTrim = state.trim;
+      const start = currentTrim ? currentTrim.start : 0;
+      const end = currentTrim ? currentTrim.end : state.media.duration || 1;
+      if (video.currentTime >= end || video.currentTime < start) {
+        video.currentTime = start;
+      }
+    }
+  }, []);
+
+  const scheduleRender = useCallback(() => {
+    if (pendingRafRef.current !== null) return;
+    pendingRafRef.current = requestAnimationFrame(() => {
+      pendingRafRef.current = null;
+      renderOnce();
+    });
+  }, [renderOnce]);
+
+  // Measure canvas size via ResizeObserver only on mount / manifest aspect change
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animId: number | null = null;
-    let isMounted = true;
-
-    const render = () => {
-      if (!isMounted) return;
-
+    const measureAndResize = () => {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.round(rect.width);
       const cssH = Math.round(rect.height);
-
-      setStageSize((prev) => (prev.width === cssW && prev.height === cssH ? prev : { width: cssW, height: cssH }));
-
       const targetW = Math.round(rect.width * dpr);
       const targetH = Math.round(rect.height * dpr);
+
+      const prev = canvasSizeRef.current;
+      if (
+        prev.cssW !== cssW ||
+        prev.cssH !== cssH ||
+        prev.targetW !== targetW ||
+        prev.targetH !== targetH ||
+        prev.dpr !== dpr
+      ) {
+        canvasSizeRef.current = { cssW, cssH, targetW, targetH, dpr };
+      }
+
+      if (prev.cssW !== cssW || prev.cssH !== cssH) {
+        setStageSize((s) => (s.width === cssW && s.height === cssH ? s : { width: cssW, height: cssH }));
+      }
 
       if (targetW > 0 && targetH > 0) {
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
         }
-
-        drawFrame(
-          ctx,
-          {
-            template,
-            media,
-            manifest,
-            transform,
-            templateMask,
-            templateChroma,
-            trim,
-            backdrop,
-            templateOpacity: isPeekActive ? 0.35 : 1,
-          },
-          targetW,
-          targetH,
-        );
-
-        if (isPeekActive && media.width > 0 && media.height > 0) {
-          const slot = manifest.slot;
-          const slotX = slot.x * targetW;
-          const slotY = slot.y * targetH;
-          const slotW = slot.width * targetW;
-          const slotH = slot.height * targetH;
-
-          ctx.save();
-          ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 2 * dpr;
-          ctx.setLineDash([8 * dpr, 5 * dpr]);
-          const polygon = manifest.slotPolygon;
-          if (polygon && polygon.length >= 3) {
-            ctx.beginPath();
-            ctx.moveTo(polygon[0].x * targetW, polygon[0].y * targetH);
-            for (let i = 1; i < polygon.length; i++) {
-              ctx.lineTo(polygon[i].x * targetW, polygon[i].y * targetH);
-            }
-            ctx.closePath();
-            ctx.stroke();
-          } else {
-            ctx.strokeRect(slotX, slotY, slotW, slotH);
-          }
-          ctx.restore();
-        }
-      }
-
-      if (media.kind === 'video') {
-        const video = media.source;
-        const currentTrim = trimRef.current;
-        const start = currentTrim ? currentTrim.start : 0;
-        const end = currentTrim ? currentTrim.end : media.duration || 1;
-        if (video.currentTime >= end || video.currentTime < start) {
-          video.currentTime = start;
-        }
-      }
-
-      if (template.kind === 'video' || media.kind === 'video') {
-        animId = requestAnimationFrame(render);
+        renderOnce();
       }
     };
 
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            render();
+            measureAndResize();
           })
         : null;
     resizeObserver?.observe(canvas);
 
-    render();
+    measureAndResize();
+
+    return () => {
+      resizeObserver?.disconnect();
+    };
+  }, [manifest.naturalWidth, manifest.naturalHeight, renderOnce]);
+
+  // Keep renderStateRef synced and coalesce static photo+photo renders through rAF
+  useEffect(() => {
+    renderStateRef.current = {
+      template,
+      media,
+      manifest,
+      transform,
+      templateMask,
+      templateChroma,
+      trim,
+      backdrop,
+      isPeekActive,
+    };
+
+    if (template.kind === 'image' && media.kind === 'photo') {
+      scheduleRender();
+    }
+  }, [template, media, manifest, transform, templateMask, templateChroma, trim, backdrop, isPeekActive, scheduleRender]);
+
+  // Continuous rAF loop for video template or user video (never restarted by transform changes)
+  useEffect(() => {
+    if (template.kind !== 'video' && media.kind !== 'video') return;
+
+    let animId = 0;
+    let isMounted = true;
+
+    const tick = () => {
+      if (!isMounted) return;
+      renderOnce();
+      animId = requestAnimationFrame(tick);
+    };
+
+    animId = requestAnimationFrame(tick);
 
     return () => {
       isMounted = false;
-      resizeObserver?.disconnect();
-      if (animId !== null) {
-        cancelAnimationFrame(animId);
-      }
+      cancelAnimationFrame(animId);
     };
-  }, [template, media, manifest, transform, templateMask, templateChroma, trim, backdrop, isPeekActive]);
+  }, [template, media, renderOnce]);
 
   // Cursor-anchored wheel zoom
   useEffect(() => {
@@ -497,9 +580,14 @@ export function CanvasStage({
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const slotCssW = manifest.slot.width * rect.width;
-    const slotCssH = manifest.slot.height * rect.height;
+    let { cssW, cssH } = canvasSizeRef.current;
+    if (cssW <= 0 || cssH <= 0) {
+      const rect = canvas.getBoundingClientRect();
+      cssW = rect.width;
+      cssH = rect.height;
+    }
+    const slotCssW = manifest.slot.width * cssW;
+    const slotCssH = manifest.slot.height * cssH;
     if (slotCssW <= 0 || slotCssH <= 0) return;
 
     if (pointers.size === 1) {

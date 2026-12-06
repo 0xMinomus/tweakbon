@@ -28,6 +28,7 @@ export function PlaneCursor() {
     let renderedAngle = 0;
     let targetAngle = 0;
     let shown = false;
+    let isIdle = false;
 
     const applyTransform = () => {
       plane.style.transform = `translate3d(${posX}px, ${posY}px, 0) translate(-50%, -50%) rotate(${renderedAngle}deg)`;
@@ -79,7 +80,10 @@ export function PlaneCursor() {
     const onMove = (event: PointerEvent) => {
       posX = event.clientX;
       posY = event.clientY;
-      plane.classList.remove('cursor-plane-idle');
+      if (isIdle) {
+        isIdle = false;
+        plane.classList.remove('cursor-plane-idle');
+      }
 
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
@@ -90,14 +94,18 @@ export function PlaneCursor() {
         const rawTarget = (Math.atan2(dy, dx) * 180) / Math.PI + 45;
         const delta = ((rawTarget - renderedAngle + 540) % 360) - 180;
         targetAngle = renderedAngle + delta;
+      }
+
+      if (!shown) {
+        applyTransform();
+        show();
+      } else {
         startRafLoop();
       }
-      // Pointer position stays 1:1 immediately
-      applyTransform();
-      show();
 
       if (idleTimer !== null) window.clearTimeout(idleTimer);
       idleTimer = window.setTimeout(() => {
+        isIdle = true;
         plane.classList.add('cursor-plane-idle');
       }, IDLE_DELAY_MS);
     };
@@ -105,9 +113,16 @@ export function PlaneCursor() {
     const onPointerDown = (event: PointerEvent) => {
       posX = event.clientX;
       posY = event.clientY;
-      plane.classList.remove('cursor-plane-idle');
-      applyTransform();
-      show();
+      if (isIdle) {
+        isIdle = false;
+        plane.classList.remove('cursor-plane-idle');
+      }
+      if (!shown) {
+        applyTransform();
+        show();
+      } else {
+        startRafLoop();
+      }
       const target = event.target as Element | null;
       if (target?.closest('canvas, .canvas-stage-wrapper')) {
         plane.classList.add('cursor-plane-grabbing');

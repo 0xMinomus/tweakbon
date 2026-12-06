@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ChangeEvent } from 'react';
+import { memo, useState, useRef, useEffect, type ChangeEvent } from 'react';
 import type { BackdropMode, VideoTrim } from '../types/editor';
 import type { StillFormat } from '../features/export/export';
 import { Button } from './Button';
@@ -45,7 +45,7 @@ export interface ControlPanelProps {
   className?: string;
 }
 
-export function ControlPanel({
+export const ControlPanel = memo(function ControlPanel({
   scale,
   minScale,
   maxScale,
@@ -726,4 +726,4 @@ export function ControlPanel({
       </details>
     </div>
   );
-}
+});

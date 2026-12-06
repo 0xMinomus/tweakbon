@@ -1,7 +1,13 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { UserMedia, TemplateSource } from '../types/media';
 import type { TemplateManifest } from '../types/template';
-import type { TransformState, ChromaKeySettings, VideoTrim, CutoutMask } from '../types/editor';
+import type {
+  BackdropMode,
+  TransformState,
+  ChromaKeySettings,
+  VideoTrim,
+  CutoutMask,
+} from '../types/editor';
 import {
   createTransform,
   reduceTransform,
@@ -42,6 +48,7 @@ export interface EditorSession {
   templateChroma: ChromaKeySettings;
   templateMask: CutoutMask | null;
   templateNeedsHole: boolean;
+  backdrop: BackdropMode;
   trim: VideoTrim;
   isLoading: boolean;
   error: string | null;
@@ -53,6 +60,7 @@ export interface EditorSession {
   clearMedia: () => void;
   setTemplateChroma: (next: ChromaKeySettings) => void;
   setTemplateMask: (next: CutoutMask | null) => void;
+  setBackdrop: (next: BackdropMode) => void;
   setTrim: (next: VideoTrim) => void;
   dispatchTransform: (action: TransformAction) => void;
   undo: () => void;
@@ -77,6 +85,7 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
   const [templateChroma, setTemplateChroma] = useState<ChromaKeySettings>(DEFAULT_CHROMA_KEY);
   const [templateMask, setTemplateMask] = useState<CutoutMask | null>(null);
   const [templateNeedsHole, setTemplateNeedsHole] = useState<boolean>(false);
+  const [backdrop, setBackdrop] = useState<BackdropMode>('transparent');
   const [trim, setTrim] = useState<VideoTrim>({ start: 0, end: 1 });
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +191,10 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
       if (transformsEqual(presentRef.current, previewNext)) return;
 
       const isContinuous =
-        action.type === 'drag' || action.type === 'scale' || action.type === 'setRotation';
+        action.type === 'drag' ||
+        action.type === 'scale' ||
+        action.type === 'zoomAt' ||
+        action.type === 'setRotation';
 
       let pushToPast = false;
       if (isContinuous) {
@@ -392,6 +404,7 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
     templateChroma,
     templateMask,
     templateNeedsHole,
+    backdrop,
     trim,
     isLoading,
     error,
@@ -403,6 +416,7 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
     clearMedia,
     setTemplateChroma,
     setTemplateMask,
+    setBackdrop,
     setTrim,
     dispatchTransform,
     undo,

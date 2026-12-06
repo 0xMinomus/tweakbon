@@ -43,6 +43,7 @@ export function Editor({ session, onBack }: EditorProps) {
     templateChroma,
     templateMask,
     templateNeedsHole,
+    backdrop,
     trim,
     isLoading,
     error,
@@ -52,6 +53,7 @@ export function Editor({ session, onBack }: EditorProps) {
     setCustomTemplate,
     setTemplateChroma,
     setTemplateMask,
+    setBackdrop,
     setTrim,
     dispatchTransform,
     undo,
@@ -227,6 +229,7 @@ export function Editor({ session, onBack }: EditorProps) {
       media,
       manifest,
       transform,
+      backdrop,
     };
     if (template.kind === 'image') {
       base.templateMask = templateMask;
@@ -428,6 +431,13 @@ export function Editor({ session, onBack }: EditorProps) {
                 templateChroma={templateChroma}
                 trim={trim}
                 onAction={dispatchTransform}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={undo}
+                onRedo={redo}
+                onInteractionStart={beginInteraction}
+                onInteractionEnd={endInteraction}
+                backdrop={backdrop}
               />
               <div
                 style={{
@@ -493,10 +503,13 @@ export function Editor({ session, onBack }: EditorProps) {
             onZoom={(newScale) => dispatchTransform({ type: 'scale', scale: newScale })}
             onFit={() => dispatchTransform({ type: 'fit', mode: 'cover' })}
             onFitContain={() => dispatchTransform({ type: 'fit', mode: 'contain' })}
+            onCenter={() => dispatchTransform({ type: 'center' })}
             onRotate={(deltaRadians) => dispatchTransform({ type: 'rotate', deltaRadians })}
             onSetRotation={(radians) => dispatchTransform({ type: 'setRotation', radians })}
             onFlip={() => dispatchTransform({ type: 'flip' })}
             onReset={() => dispatchTransform({ type: 'reset' })}
+            backdrop={backdrop}
+            onChangeBackdrop={setBackdrop}
             onInteractionStart={beginInteraction}
             onInteractionEnd={endInteraction}
             onOpenTemplateBackground={() => setOpenPanel((prev) => (prev === 'template' ? 'none' : 'template'))}

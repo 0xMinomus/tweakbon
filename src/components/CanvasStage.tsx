@@ -9,7 +9,13 @@ import {
 import { drawFrame } from '../features/render/compositor';
 import type { UserMedia, TemplateSource } from '../types/media';
 import type { TemplateManifest } from '../types/template';
-import type { TransformState, CutoutMask, ChromaKeySettings, VideoTrim } from '../types/editor';
+import type {
+  BackdropMode,
+  TransformState,
+  CutoutMask,
+  ChromaKeySettings,
+  VideoTrim,
+} from '../types/editor';
 import {
   containScale,
   drawSizeInSlot,
@@ -19,7 +25,7 @@ import {
 } from '../features/editor/transform';
 import { Button } from './Button';
 
-export type CanvasBackdrop = 'transparent' | 'white' | 'black' | 'cream';
+export type CanvasBackdrop = BackdropMode;
 
 export interface CanvasStageProps {
   template: TemplateSource;
@@ -301,6 +307,8 @@ export function CanvasStage({
             templateMask,
             templateChroma,
             trim,
+            backdrop,
+            templateOpacity: isPeekActive ? 0.35 : 1,
           },
           targetW,
           targetH,
@@ -312,22 +320,6 @@ export function CanvasStage({
           const slotY = slot.y * targetH;
           const slotW = slot.width * targetW;
           const slotH = slot.height * targetH;
-          const slotAspect = slotH > 0 ? slotW / slotH : 1;
-          const sizeInSlot = drawSizeInSlot(media.width, media.height, slotAspect, transform.scale);
-          const drawW = sizeInSlot.width * slotW;
-          const drawH = sizeInSlot.height * slotH;
-          const centerX = slotX + slotW / 2 + transform.offsetX * slotW;
-          const centerY = slotY + slotH / 2 + transform.offsetY * slotH;
-
-          ctx.save();
-          ctx.globalAlpha = 0.55;
-          ctx.translate(centerX, centerY);
-          ctx.rotate(transform.rotation);
-          ctx.scale(transform.flipX ? -1 : 1, 1);
-          if (media.kind === 'photo' || media.source.readyState >= 2) {
-            ctx.drawImage(media.source, -drawW / 2, -drawH / 2, drawW, drawH);
-          }
-          ctx.restore();
 
           ctx.save();
           ctx.strokeStyle = '#000000';
@@ -381,7 +373,7 @@ export function CanvasStage({
         cancelAnimationFrame(animId);
       }
     };
-  }, [template, media, manifest, transform, templateMask, templateChroma, trim, isPeekActive]);
+  }, [template, media, manifest, transform, templateMask, templateChroma, trim, backdrop, isPeekActive]);
 
   // Cursor-anchored wheel zoom
   useEffect(() => {
@@ -422,19 +414,14 @@ export function CanvasStage({
       const slotCssW = slot.width * rect.width;
       const slotCssH = slot.height * rect.height;
 
-      onActionRef.current({ type: 'scale', scale: nextScale });
-
       if (slotCssW > 0 && slotCssH > 0) {
         const slotCenterX = rect.left + (slot.x + slot.width / 2) * rect.width;
         const slotCenterY = rect.top + (slot.y + slot.height / 2) * rect.height;
         const anchorX = (e.clientX - slotCenterX) / slotCssW;
         const anchorY = (e.clientY - slotCenterY) / slotCssH;
-        const shiftFactor = 1 - nextScale / oldScale;
-        const deltaX = (anchorX - cur.offsetX) * shiftFactor;
-        const deltaY = (anchorY - cur.offsetY) * shiftFactor;
-        if (Math.abs(deltaX) > 1e-6 || Math.abs(deltaY) > 1e-6) {
-          onActionRef.current({ type: 'drag', deltaX, deltaY });
-        }
+        onActionRef.current({ type: 'zoomAt', scale: nextScale, anchorX, anchorY });
+      } else {
+        onActionRef.current({ type: 'scale', scale: nextScale });
       }
     };
 

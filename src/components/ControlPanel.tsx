@@ -1,5 +1,5 @@
 import { type ChangeEvent } from 'react';
-import type { VideoTrim } from '../types/editor';
+import type { BackdropMode, VideoTrim } from '../types/editor';
 import { Button } from './Button';
 
 export interface ControlPanelProps {
@@ -19,10 +19,13 @@ export interface ControlPanelProps {
   onZoom: (newScale: number) => void;
   onFit?: () => void;
   onFitContain?: () => void;
+  onCenter?: () => void;
   onRotate: (deltaRadians: number) => void;
   onSetRotation?: (radians: number) => void;
   onFlip: () => void;
   onReset: () => void;
+  backdrop?: BackdropMode;
+  onChangeBackdrop?: (next: BackdropMode) => void;
   onOpenTemplateBackground?: () => void;
   onChangeTrim?: (next: VideoTrim) => void;
   onDownloadStill: () => void;
@@ -51,10 +54,13 @@ export function ControlPanel({
   onZoom,
   onFit,
   onFitContain,
+  onCenter,
   onRotate,
   onSetRotation,
   onFlip,
   onReset,
+  backdrop = 'transparent',
+  onChangeBackdrop,
   onOpenTemplateBackground,
   onChangeTrim,
   onDownloadStill,
@@ -200,6 +206,18 @@ export function ControlPanel({
             </Button>
           )}
 
+          {onCenter && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={onCenter}
+              aria-label="Tengahkan media di dalam bingkai"
+            >
+              Tengah
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="sand"
@@ -214,30 +232,61 @@ export function ControlPanel({
         {isUncovered && (
           <div
             style={{
-              padding: '8px 10px',
+              padding: '10px',
               backgroundColor: 'var(--sand)',
               border: '2px solid var(--ink)',
               borderRadius: 'var(--radius)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
+              flexDirection: 'column',
               gap: '8px',
-              flexWrap: 'wrap',
               fontSize: '12px',
               fontWeight: 800,
               color: 'var(--ink)',
             }}
           >
-            <span>Foto lebih kecil dari bingkai</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="mint"
-              onClick={handleFitCover}
-              aria-label="Isi penuh bingkai untuk menutup celah"
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
             >
-              Isi Penuh
-            </Button>
+              <span>Foto lebih kecil dari bingkai</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="mint"
+                onClick={handleFitCover}
+                aria-label="Isi penuh bingkai untuk menutup celah"
+              >
+                Isi Penuh
+              </Button>
+            </div>
+            {onChangeBackdrop && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span>Latar:</span>
+                {(
+                  [
+                    { value: 'transparent', label: 'Transparan' },
+                    { value: 'white', label: 'Putih' },
+                    { value: 'black', label: 'Hitam' },
+                  ] as const
+                ).map((opt) => (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={backdrop === opt.value ? 'primary' : 'secondary'}
+                    aria-pressed={backdrop === opt.value}
+                    onClick={() => onChangeBackdrop(opt.value)}
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

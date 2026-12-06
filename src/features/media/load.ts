@@ -1,6 +1,6 @@
 import type { PhotoMedia, VideoMedia, TemplateImage, TemplateSource, TemplateVideo } from '../../types/media';
 import type { TemplateManifest } from '../../types/template';
-import { detectSlotFromAlpha } from '../template/slot-detect';
+import { detectSlotFromAlpha, hasTransparentOpening } from '../template/slot-detect';
 import { buildTemplateManifest } from '../template/build-manifest';
 
 function isImageFile(file: File): boolean {
@@ -253,12 +253,13 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
         imageData = ctx.getImageData(0, 0, width, height);
       }
 
-      const slot = detectSlotFromAlpha({
+      const alphaMask = {
         width,
         height,
         data: imageData.data,
-      }, 240);
-      const needsHole = slot === null;
+      };
+      const slot = detectSlotFromAlpha(alphaMask, 128);
+      const needsHole = !hasTransparentOpening(alphaMask, 128);
 
       const manifest: TemplateManifest = {
         ...buildTemplateManifest(
@@ -340,12 +341,13 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
       imageData = ctx.getImageData(0, 0, width, height);
     }
 
-    const slot = detectSlotFromAlpha({
+    const alphaMask = {
       width,
       height,
       data: imageData.data,
-    }, 240);
-    const needsHole = slot === null;
+    };
+    const slot = detectSlotFromAlpha(alphaMask, 128);
+    const needsHole = !hasTransparentOpening(alphaMask, 128);
 
     let released = false;
     const release = () => {

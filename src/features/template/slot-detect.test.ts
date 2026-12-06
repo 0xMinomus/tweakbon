@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { detectSlotFromAlpha, type AlphaMask } from './slot-detect';
+import {
+  detectSlotFromAlpha,
+  hasExteriorTransparency,
+  hasTransparentOpening,
+  type AlphaMask,
+} from './slot-detect';
 
 function createBuffer(
   width: number,
@@ -182,5 +187,112 @@ describe('detectSlotFromAlpha', () => {
   it('returns null when largest transparent region is smaller than 1% of image', () => {
     const mask = createBuffer(100, 100, { x: 10, y: 10, width: 9, height: 9 });
     expect(detectSlotFromAlpha(mask)).toBeNull();
+  });
+
+  it('computes union bounding box when a ribbon splits the photo opening into multiple significant components', () => {
+    const mask = createBuffer(100, 100);
+    const data = mask.data as Uint8ClampedArray;
+    const clearRect = (x0: number, y0: number, w: number, h: number) => {
+      for (let y = y0; y < y0 + h; y++) {
+        for (let x = x0; x < x0 + w; x++) {
+          data[(y * 100 + x) * 4 + 3] = 0;
+        }
+      }
+    };
+
+    // Upper opening: 60x25 = 1500 px (15% of total)
+    clearRect(20, 10, 60, 25);
+    // Lower opening separated by opaque ribbon y=35..49: 60x20 = 1200 px (12% of total, 80% of largest)
+    clearRect(20, 50, 60, 20);
+
+    const slot = detectSlotFromAlpha(mask);
+    expect(slot).toEqual({
+      x: 0.2,
+      y: 0.1,
+      width: 0.6,
+      height: 0.6,
+    });
+  });
+
+  it('ignores secondary transparent regions smaller than 5% of largest or smaller than 1% of total', () => {
+    const mask = createBuffer(100, 100);
+    const data = mask.data as Uint8ClampedArray;
+    const clearRect = (x0: number, y0: number, w: number, h: number) => {
+      for (let y = y0; y < y0 + h; y++) {
+        for (let x = x0; x < x0 + w; x++) {
+          data[(y * 100 + x) * 4 + 3] = 0;
+        }
+      }
+    };
+
+    // Main hole: 60x60 = 3600 px (5% of 3600 = 180 px)
+    clearRect(20, 20, 60, 60);
+    // Secondary badge cutout: 12x12 = 144 px (1.44% of total, but 4% of largest < 5%)
+    clearRect(2, 2, 12, 12);
+    // Tiny stray spot: 5x5 = 25 px (< 1% of total)
+    clearRect(90, 90, 5, 5);
+
+    const slot = detectSlotFromAlpha(mask);
+    expect(slot).toEqual({
+      x: 0.2,
+      y: 0.2,
+      width: 0.6,
+      height: 0.6,
+    });
+  });
+
+  it('returns null from detectSlotFromAlpha for open-frame templates touching all 4 edges', () => {
+    // Transparent everywhere except an inner bottom badge (x=30..70, y=70..90)
+    const mask = createBuffer(100, 100, undefined, 0);
+    const data = mask.data as Uint8ClampedArray;
+    for (let y = 70; y < 90; y++) {
+      for (let x = 30; x < 70; x++) {
+        data[(y * 100 + x) * 4 + 3] = 255;
+      }
+    }
+
+    expect(detectSlotFromAlpha(mask, 128)).toBeNull();
+    expect(hasTransparentOpening(mask, 128)).toBe(true);
+    expect(hasExteriorTransparency(mask, 128)).toBe(true);
+  });
+});
+
+describe('hasTransparentOpening', () => {
+  it('returns false for opaque or sub-1% transparent templates and respects alphaThreshold', () => {
+    expect(hasTransparentOpening(createBuffer(100, 100))).toBe(false);
+    expect(hasTransparentOpening(createBuffer(100, 100, { x: 10, y: 10, width: 9, height: 9 }))).toBe(
+      false,
+    );
+    expect(hasTransparentOpening(createBuffer(100, 100, { x: 10, y: 10, width: 10, height: 10 }))).toBe(
+      true,
+    );
+
+    // Soft drop shadow (alpha 200) should not count as transparent opening at default threshold 128
+    const shadowMask = createBuffer(100, 100, undefined, 200);
+    expect(hasTransparentOpening(shadowMask)).toBe(false);
+    expect(hasTransparentOpening(shadowMask, 200)).toBe(true);
+  });
+
+  it('returns false for invalid masks', () => {
+    expect(hasTransparentOpening({ width: 0, height: 10, data: new Uint8Array(40) })).toBe(false);
+    expect(hasTransparentOpening({ width: 10, height: 10, data: new Uint8Array(10) })).toBe(false);
+  });
+});
+
+describe('hasExteriorTransparency', () => {
+  it('distinguishes enclosed frames from open-frame/sticker templates', () => {
+    const enclosed = createBuffer(100, 100, { x: 15, y: 15, width: 70, height: 70 });
+    expect(hasExteriorTransparency(enclosed)).toBe(false);
+
+    // A few stray transparent pixels on the perimeter (< 10%) stay false
+    const data = enclosed.data as Uint8ClampedArray;
+    for (let x = 0; x < 10; x++) {
+      data[x * 4 + 3] = 0;
+    }
+    expect(hasExteriorTransparency(enclosed)).toBe(false);
+
+    // Open-frame template with transparent top border (>= 10% of perimeter)
+    const openFrame = createBuffer(100, 100, { x: 0, y: 0, width: 100, height: 50 });
+    expect(hasExteriorTransparency(openFrame)).toBe(true);
   });
 });

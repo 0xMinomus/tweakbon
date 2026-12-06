@@ -6,17 +6,68 @@ export interface AlphaMask {
   height: number;
 }
 
-export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRect | null {
+function isValidMask(mask: AlphaMask): boolean {
   const { width, height, data } = mask;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
-    return null;
+    return false;
   }
-
   const expectedLength = width * height * 4;
-  if (!data || data.length < expectedLength) {
+  return Boolean(data) && data.length >= expectedLength;
+}
+
+export function hasTransparentOpening(mask: AlphaMask, alphaThreshold = 128): boolean {
+  if (!isValidMask(mask)) return false;
+  const { width, height, data } = mask;
+  const threshold = Number.isFinite(alphaThreshold) ? alphaThreshold : 128;
+  const totalPixels = width * height;
+  let transparentCount = 0;
+
+  for (let i = 0; i < totalPixels; i++) {
+    if (data[i * 4 + 3] <= threshold) {
+      transparentCount++;
+    }
+  }
+
+  return transparentCount * 100 >= totalPixels;
+}
+
+export function hasExteriorTransparency(mask: AlphaMask, alphaThreshold = 128): boolean {
+  if (!isValidMask(mask)) return false;
+  const { width, height, data } = mask;
+  const threshold = Number.isFinite(alphaThreshold) ? alphaThreshold : 128;
+
+  let perimeterTotal = 0;
+  let transparentPerimeter = 0;
+
+  for (let x = 0; x < width; x++) {
+    perimeterTotal++;
+    if (data[x * 4 + 3] <= threshold) transparentPerimeter++;
+  }
+  if (height > 1) {
+    const bottomRow = (height - 1) * width;
+    for (let x = 0; x < width; x++) {
+      perimeterTotal++;
+      if (data[(bottomRow + x) * 4 + 3] <= threshold) transparentPerimeter++;
+    }
+  }
+  for (let y = 1; y < height - 1; y++) {
+    perimeterTotal++;
+    if (data[y * width * 4 + 3] <= threshold) transparentPerimeter++;
+    if (width > 1) {
+      perimeterTotal++;
+      if (data[(y * width + width - 1) * 4 + 3] <= threshold) transparentPerimeter++;
+    }
+  }
+
+  return transparentPerimeter * 10 >= perimeterTotal;
+}
+
+export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRect | null {
+  if (!isValidMask(mask)) {
     return null;
   }
 
+  const { width, height, data } = mask;
   const threshold = Number.isFinite(alphaThreshold) ? alphaThreshold : 0;
   const totalPixels = width * height;
 
@@ -109,27 +160,41 @@ export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRe
   }
 
   let maxCount = 0;
-  let bestRoot = -1;
 
   for (let i = 0; i < totalPixels; i++) {
-    if (!isTransparent[i]) {
+    if (!isTransparent[i] || parent[i] !== i) {
       continue;
     }
-    const root = find(i);
-    if (compCount[root] > maxCount) {
-      maxCount = compCount[root];
-      bestRoot = root;
+    if (compCount[i] > maxCount) {
+      maxCount = compCount[i];
     }
   }
 
-  if (bestRoot === -1 || maxCount === 0 || maxCount * 100 < totalPixels) {
+  if (maxCount === 0 || maxCount * 100 < totalPixels) {
     return null;
   }
 
-  const minX = compMinX[bestRoot];
-  const maxX = compMaxX[bestRoot];
-  const minY = compMinY[bestRoot];
-  const maxY = compMaxY[bestRoot];
+  let minX = width;
+  let maxX = -1;
+  let minY = height;
+  let maxY = -1;
+
+  for (let i = 0; i < totalPixels; i++) {
+    if (!isTransparent[i] || parent[i] !== i) {
+      continue;
+    }
+    const count = compCount[i];
+    if (count * 100 >= totalPixels && count * 20 >= maxCount) {
+      if (compMinX[i] < minX) minX = compMinX[i];
+      if (compMaxX[i] > maxX) maxX = compMaxX[i];
+      if (compMinY[i] < minY) minY = compMinY[i];
+      if (compMaxY[i] > maxY) maxY = compMaxY[i];
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return null;
+  }
 
   if (minX === 0 && maxX === width - 1 && minY === 0 && maxY === height - 1) {
     return null;

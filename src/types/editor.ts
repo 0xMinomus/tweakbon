@@ -70,6 +70,9 @@ export interface CutoutMask {
   alpha: Uint8ClampedArray;
 }
 
+/** Canvas backdrop fill behind uncovered photo regions. */
+export type BackdropMode = 'transparent' | 'white' | 'black' | 'cream';
+
 /** A point in source-media pixel coordinates. */
 export interface MaskPoint {
   x: number;

@@ -1,9 +1,21 @@
 import type { UserMedia, TemplateSource } from '../../types/media';
 import type { TemplateManifest } from '../../types/template';
-import type { TransformState, CutoutMask, ChromaKeySettings, VideoTrim } from '../../types/editor';
-import { drawSizeInSlot, isUncovered } from '../editor/transform';
+import type {
+  BackdropMode,
+  TransformState,
+  CutoutMask,
+  ChromaKeySettings,
+  VideoTrim,
+} from '../../types/editor';
+import { drawSizeInSlot } from '../editor/transform';
 import { bakeMaskedTemplate } from './masking';
 import { drawKeyedVideoFrame } from './keying';
+
+const BACKDROP_COLORS: Record<Exclude<BackdropMode, 'transparent'>, string> = {
+  white: '#FFFFFF',
+  black: '#000000',
+  cream: '#FFF8EC',
+};
 
 export interface FrameInput {
   template: TemplateSource;
@@ -16,6 +28,10 @@ export interface FrameInput {
   templateChroma?: ChromaKeySettings;
   /** Media video only. Playback window in seconds. */
   trim?: VideoTrim;
+  /** Backdrop fill behind user media when uncovered. Defaults to 'transparent'. */
+  backdrop?: BackdropMode;
+  /** Template overlay opacity in 0..1 (e.g. live peek mode). Defaults to 1. */
+  templateOpacity?: number;
 }
 
 export function drawFrame(
@@ -27,6 +43,14 @@ export function drawFrame(
   if (outputWidth <= 0 || outputHeight <= 0) return;
 
   const { template, media, manifest, transform, templateMask, templateChroma } = input;
+  const backdrop: BackdropMode = input.backdrop ?? 'transparent';
+  const rawOpacity = input.templateOpacity;
+  const templateOpacity =
+    rawOpacity === undefined
+      ? 1
+      : Number.isFinite(rawOpacity)
+        ? Math.min(1, Math.max(0, rawOpacity))
+        : 1;
 
   ctx.clearRect(0, 0, outputWidth, outputHeight);
 
@@ -41,11 +65,9 @@ export function drawFrame(
 
     const useFullFrameClip = Boolean(templateMask) || Boolean(templateChroma?.enabled);
     const polygon = manifest.slotPolygon;
-    if (useFullFrameClip) {
-      ctx.beginPath();
-      ctx.rect(0, 0, outputWidth, outputHeight);
-      ctx.clip();
-    } else if (polygon && polygon.length >= 3) {
+    const usePolygonClip = !useFullFrameClip && Boolean(polygon && polygon.length >= 3);
+
+    if (usePolygonClip && polygon) {
       ctx.beginPath();
       ctx.moveTo(polygon[0].x * outputWidth, polygon[0].y * outputHeight);
       for (let i = 1; i < polygon.length; i++) {
@@ -55,18 +77,13 @@ export function drawFrame(
       ctx.clip();
     } else {
       ctx.beginPath();
-      ctx.rect(slotX, slotY, slotW, slotH);
+      ctx.rect(0, 0, outputWidth, outputHeight);
       ctx.clip();
     }
 
-    const slotAspect = slotH > 0 ? slotW / slotH : 1;
-    const sizeInSlot = drawSizeInSlot(media.width, media.height, slotAspect, transform.scale);
-
-    if (isUncovered(transform, sizeInSlot, slotAspect)) {
-      ctx.fillStyle = '#FFF8EC';
-      if (useFullFrameClip) {
-        ctx.fillRect(0, 0, outputWidth, outputHeight);
-      } else if (polygon && polygon.length >= 3) {
+    if (backdrop !== 'transparent') {
+      ctx.fillStyle = BACKDROP_COLORS[backdrop];
+      if (usePolygonClip && polygon) {
         ctx.beginPath();
         ctx.moveTo(polygon[0].x * outputWidth, polygon[0].y * outputHeight);
         for (let i = 1; i < polygon.length; i++) {
@@ -75,9 +92,12 @@ export function drawFrame(
         ctx.closePath();
         ctx.fill();
       } else {
-        ctx.fillRect(slotX, slotY, slotW, slotH);
+        ctx.fillRect(0, 0, outputWidth, outputHeight);
       }
     }
+
+    const slotAspect = slotH > 0 ? slotW / slotH : 1;
+    const sizeInSlot = drawSizeInSlot(media.width, media.height, slotAspect, transform.scale);
 
     const drawW = sizeInSlot.width * slotW;
     const drawH = sizeInSlot.height * slotH;
@@ -96,8 +116,16 @@ export function drawFrame(
     ctx.restore();
   }
 
+  if (template.kind === 'video' && template.source.readyState < 2) {
+    return;
+  }
+
+  if (templateOpacity < 1) {
+    ctx.save();
+    ctx.globalAlpha = templateOpacity;
+  }
+
   if (template.kind === 'video') {
-    if (template.source.readyState < 2) return;
     if (templateChroma?.enabled) {
       const keyCap = Math.min(2560, Math.max(outputWidth, outputHeight));
       drawKeyedVideoFrame(ctx, template.source, templateChroma, 0, 0, outputWidth, outputHeight, keyCap);
@@ -111,5 +139,9 @@ export function drawFrame(
     } else {
       ctx.drawImage(template.source, 0, 0, outputWidth, outputHeight);
     }
+  }
+
+  if (templateOpacity < 1) {
+    ctx.restore();
   }
 }

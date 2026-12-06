@@ -29,6 +29,8 @@ export interface ControlPanelProps {
   onDownloadMotion?: () => void;
   onChangeMedia?: () => void;
   onChangePhoto?: () => void;
+  onInteractionStart?: () => void;
+  onInteractionEnd?: () => void;
   className?: string;
 }
 
@@ -59,6 +61,8 @@ export function ControlPanel({
   onDownloadMotion,
   onChangeMedia,
   onChangePhoto,
+  onInteractionStart,
+  onInteractionEnd,
   className = '',
 }: ControlPanelProps) {
   const hasMediaRecorder = typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined';
@@ -83,10 +87,16 @@ export function ControlPanel({
     onZoom(Math.min(maxScale, scale + 0.15));
   };
 
+  const handleRotateMinus90 = () => {
+    onRotate(-Math.PI / 2);
+  };
+
   const handleRotate90 = () => {
     // 90 degrees clockwise
     onRotate(Math.PI / 2);
   };
+
+  const handleFitCover = onFit ? onFit : () => onZoom(1);
 
   // Convert [0, 2pi) radians to signed (-180, 180] degrees
   const rawDeg = (rotation * 180) / Math.PI;
@@ -102,93 +112,80 @@ export function ControlPanel({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '20px',
+        gap: '16px',
       }}
     >
-      {/* Zoom control */}
+      {/* Actionable warning when template has no transparent slot */}
+      {templateNeedsHole && onOpenTemplateBackground && (
+        <div
+          role="status"
+          style={{
+            border: '3px solid var(--ink)',
+            borderRadius: 'var(--radius)',
+            boxShadow: '4px 4px 0 var(--ink)',
+            backgroundColor: 'var(--sand)',
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <p style={{ fontSize: '13px', fontWeight: 800, color: 'var(--ink)', lineHeight: 1.4 }}>
+            Template belum punya lubang. Hapus latar dulu supaya foto kamu kelihatan.
+          </p>
+          <Button
+            type="button"
+            variant="accent"
+            size="md"
+            onClick={onOpenTemplateBackground}
+            disabled={isExporting}
+            style={{ width: '100%' }}
+            aria-label="Hapus latar template"
+          >
+            Hapus latar template
+          </Button>
+        </div>
+      )}
+
+      {/* Quick framing presets */}
       <div
         style={{
           border: '3px solid var(--ink)',
           borderRadius: 'var(--radius)',
           boxShadow: '4px 4px 0 var(--ink)',
           backgroundColor: '#FFFFFF',
-          padding: '16px',
+          padding: '14px 16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
         }}
       >
-        <div
+        <span
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '10px',
+            fontSize: '14px',
+            fontWeight: 900,
+            textTransform: 'uppercase',
+            letterSpacing: '0.02em',
           }}
         >
-          <label
-            htmlFor="zoom-range"
-            style={{
-              fontSize: '14px',
-              fontWeight: 900,
-              textTransform: 'uppercase',
-              letterSpacing: '0.02em',
-            }}
-          >
-            Ukuran Media
-          </label>
-          <span
-            style={{
-              fontSize: '13px',
-              fontWeight: 800,
-              backgroundColor: 'var(--sand)',
-              padding: '2px 8px',
-              border: '2px solid var(--ink)',
-              borderRadius: '2px',
-            }}
-          >
-            {Math.round(scale * 100)}%
-          </span>
-        </div>
+          Posisi Cepat
+        </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleZoomOut}
-            disabled={scale <= minScale}
-            aria-label="Perkecil media"
-          >
-            -
-          </Button>
-
-          <input
-            id="zoom-range"
-            type="range"
-            min={minScale}
-            max={maxScale}
-            step={0.01}
-            value={scale}
-            onChange={handleSliderChange}
-            className="range-slider"
-            aria-label="Atur perbesaran media"
-          />
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleZoomIn}
-            disabled={scale >= maxScale}
-            aria-label="Perbesar media"
-          >
-            +
-          </Button>
-
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))',
+            gap: '8px',
+          }}
+        >
           <Button
             type="button"
             size="sm"
             variant="mint"
-            onClick={onFit ? onFit : () => onZoom(1)}
+            onClick={handleFitCover}
             aria-label="Penuhi bingkai dan tengahkan media"
           >
-            Isi
+            Isi Penuh
           </Button>
 
           {onFitContain && (
@@ -197,49 +194,149 @@ export function ControlPanel({
               size="sm"
               variant="sky"
               onClick={onFitContain}
-              aria-label="Muatkan seluruh media di dalam bingkai tanpa terpotong"
+              aria-label="Muatkan seluruh media di dalam bingkai tanpa ada bagian yang terpotong"
             >
-              Muat
+              Pas Utuh
             </Button>
           )}
+
+          <Button
+            type="button"
+            variant="sand"
+            size="sm"
+            onClick={onReset}
+            aria-label="Atur ulang posisi dan ukuran"
+          >
+            Reset
+          </Button>
         </div>
 
         {isUncovered && (
           <div
             style={{
-              marginTop: '12px',
-              padding: '8px 12px',
+              padding: '8px 10px',
               backgroundColor: 'var(--sand)',
               border: '2px solid var(--ink)',
               borderRadius: 'var(--radius)',
-              boxShadow: '2px 2px 0 var(--ink)',
-              fontSize: '13px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
+              fontSize: '12px',
               fontWeight: 800,
               color: 'var(--ink)',
             }}
           >
-            Foto lebih kecil dari bingkai
+            <span>Foto lebih kecil dari bingkai</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="mint"
+              onClick={handleFitCover}
+              aria-label="Isi penuh bingkai untuk menutup celah"
+            >
+              Isi Penuh
+            </Button>
           </div>
         )}
       </div>
 
-      {/* Free rotation slider */}
-      {onSetRotation && (
-        <div
-          style={{
-            border: '3px solid var(--ink)',
-            borderRadius: 'var(--radius)',
-            boxShadow: '4px 4px 0 var(--ink)',
-            backgroundColor: '#FFFFFF',
-            padding: '14px 16px',
-          }}
-        >
+      {/* Compact transform card: Zoom & Rotation */}
+      <div
+        style={{
+          border: '3px solid var(--ink)',
+          borderRadius: 'var(--radius)',
+          boxShadow: '4px 4px 0 var(--ink)',
+          backgroundColor: '#FFFFFF',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
+        {/* Zoom row */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              marginBottom: '10px',
+            }}
+          >
+            <label
+              htmlFor="zoom-range"
+              style={{
+                fontSize: '14px',
+                fontWeight: 900,
+                textTransform: 'uppercase',
+                letterSpacing: '0.02em',
+              }}
+            >
+              Ukuran Media
+            </label>
+            <span
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                backgroundColor: 'var(--sand)',
+                padding: '2px 8px',
+                border: '2px solid var(--ink)',
+                borderRadius: '2px',
+              }}
+            >
+              {Math.round(scale * 100)}%
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleZoomOut}
+              disabled={scale <= minScale}
+              aria-label="Perkecil media"
+            >
+              -
+            </Button>
+
+            <input
+              id="zoom-range"
+              type="range"
+              min={minScale}
+              max={maxScale}
+              step={0.01}
+              value={scale}
+              onChange={handleSliderChange}
+              onPointerDown={onInteractionStart}
+              onPointerUp={onInteractionEnd}
+              onPointerCancel={onInteractionEnd}
+              onBlur={onInteractionEnd}
+              className="range-slider"
+              aria-label="Atur perbesaran media"
+            />
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleZoomIn}
+              disabled={scale >= maxScale}
+              aria-label="Perbesar media"
+            >
+              +
+            </Button>
+          </div>
+        </div>
+
+        <div style={{ height: '2px', backgroundColor: 'var(--ink)', opacity: 0.15 }} />
+
+        {/* Rotation & Flip row */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}
           >
             <label
@@ -266,94 +363,97 @@ export function ControlPanel({
               {roundedRotationDeg}°
             </span>
           </div>
-          <input
-            id="rotation-range"
-            type="range"
-            min={-180}
-            max={180}
-            step={1}
-            value={roundedRotationDeg}
-            onChange={(e) => {
-              const deg = parseFloat(e.target.value);
-              if (!Number.isNaN(deg)) {
-                onSetRotation((deg * Math.PI) / 180);
-              }
-            }}
-            className="range-slider"
-            aria-label="Atur sudut rotasi media"
-          />
-        </div>
-      )}
 
-      {/* Transform buttons: Rotate, Flip, Reset */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
-          gap: '10px',
-        }}
-      >
-        <Button
-          type="button"
-          variant="sky"
-          size="sm"
-          onClick={handleRotate90}
-          aria-label={`Putar 90 derajat searah jarum jam (sudut saat ini ${Math.round(((rotation * 180) / Math.PI) % 360)} derajat)`}
-        >
-          Putar 90°
-        </Button>
-
-        <Button
-          type="button"
-          variant={flipX ? 'accent' : 'secondary'}
-          size="sm"
-          onClick={onFlip}
-          aria-label="Balik horizontal"
-        >
-          Balik
-        </Button>
-
-        <Button
-          type="button"
-          variant="sand"
-          size="sm"
-          onClick={onReset}
-          aria-label="Atur ulang posisi dan ukuran"
-        >
-          Atur ulang
-        </Button>
-      </div>
-      {/* Template background trigger */}
-      {onOpenTemplateBackground && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <Button
-            type="button"
-            variant="accent"
-            size="md"
-            onClick={onOpenTemplateBackground}
-            disabled={isExporting}
-            style={{ width: '100%' }}
-            aria-label="Hapus latar template"
-          >
-            Hapus latar template
-          </Button>
-          {templateNeedsHole && (
-            <div
-              style={{
-                padding: '8px 12px',
-                backgroundColor: 'var(--sand)',
-                border: '2px solid var(--ink)',
-                borderRadius: 'var(--radius)',
-                boxShadow: '2px 2px 0 var(--ink)',
-                fontSize: '13px',
-                fontWeight: 800,
-                color: 'var(--ink)',
+          {onSetRotation && (
+            <input
+              id="rotation-range"
+              type="range"
+              min={-180}
+              max={180}
+              step={1}
+              value={roundedRotationDeg}
+              onChange={(e) => {
+                const deg = parseFloat(e.target.value);
+                if (!Number.isNaN(deg)) {
+                  onSetRotation((deg * Math.PI) / 180);
+                }
               }}
-            >
-              Template belum punya lubang. Hapus latar dulu supaya foto kamu kelihatan.
-            </div>
+              onPointerDown={onInteractionStart}
+              onPointerUp={onInteractionEnd}
+              onPointerCancel={onInteractionEnd}
+              onBlur={onInteractionEnd}
+              className="range-slider"
+              aria-label="Atur sudut rotasi media"
+            />
           )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(64px, 1fr))',
+              gap: '8px',
+            }}
+          >
+            <Button
+              type="button"
+              variant="sky"
+              size="sm"
+              onClick={handleRotateMinus90}
+              aria-label={`Putar 90 derajat berlawanan arah jarum jam (sudut saat ini ${roundedRotationDeg} derajat)`}
+            >
+              -90°
+            </Button>
+
+            <Button
+              type="button"
+              variant="sky"
+              size="sm"
+              onClick={handleRotate90}
+              aria-label={`Putar 90 derajat searah jarum jam (sudut saat ini ${roundedRotationDeg} derajat)`}
+            >
+              +90°
+            </Button>
+
+            {onSetRotation && (
+              <Button
+                type="button"
+                variant="sand"
+                size="sm"
+                disabled={roundedRotationDeg === 0}
+                onClick={() => onSetRotation(0)}
+                aria-label="Setel rotasi ke 0 derajat"
+              >
+                0°
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant={flipX ? 'accent' : 'secondary'}
+              size="sm"
+              onClick={onFlip}
+              aria-pressed={flipX}
+              aria-label="Balik horizontal"
+            >
+              Balik
+            </Button>
+          </div>
         </div>
+      </div>
+
+      {/* Template background tool (secondary when slot already exists) */}
+      {!templateNeedsHole && onOpenTemplateBackground && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={onOpenTemplateBackground}
+          disabled={isExporting}
+          style={{ width: '100%' }}
+          aria-label="Hapus latar template"
+        >
+          Hapus latar template
+        </Button>
       )}
 
       {/* Clip trim (shown only for user video when trim, onChangeTrim, and mediaDuration exist) */}
@@ -493,22 +593,13 @@ export function ControlPanel({
         </Button>
       </div>
 
-      {/* Keyboard hints */}
-      <div
-        style={{
-          fontSize: '12px',
-          fontWeight: 700,
-          color: 'var(--ink)',
-          opacity: 0.75,
-          padding: '8px 12px',
-          border: '2px solid var(--ink)',
-          borderRadius: 'var(--radius)',
-          backgroundColor: 'var(--paper)',
-          lineHeight: '1.4',
-        }}
-      >
-        Pintas keyboard pada kanvas: Tombol panah untuk geser (tahan Shift untuk geser lebih jauh), +/- untuk skala, R untuk putar, 0 untuk atur ulang.
-      </div>
+      {/* Collapsible keyboard hints */}
+      <details className="shortcuts-details">
+        <summary>Pintas keyboard</summary>
+        <div className="shortcuts-details-body">
+          Kanvas: Panah untuk geser (tahan Shift untuk geser lebih jauh), +/- untuk skala, R untuk putar, 0 untuk atur ulang. Editor: Ctrl+Z untuk urungkan, Ctrl+Shift+Z untuk ulangi.
+        </div>
+      </details>
     </div>
   );
 }

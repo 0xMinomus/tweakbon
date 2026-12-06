@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import type { TemplateManifest } from '../types/template';
 import type { UserMedia } from '../types/media';
 import { DropPane } from '../components/DropPane';
@@ -8,6 +8,7 @@ import { Wordmark } from '../components/Wordmark';
 export interface HeroProps {
   manifest: TemplateManifest | null;
   media: UserMedia | null;
+  isLoading?: boolean;
   errorMessage?: string | null;
   onClearError?: () => void;
   onSelectCustomTemplate: (file: File) => void;
@@ -146,6 +147,7 @@ function HeroBanner() {
 export function Hero({
   manifest,
   media,
+  isLoading = false,
   errorMessage,
   onClearError,
   onSelectCustomTemplate,
@@ -156,33 +158,112 @@ export function Hero({
 }: HeroProps) {
   const isReady = Boolean(manifest && media);
 
-  const handleSelectTemplate = (file: File) => {
-    onClearError?.();
-    onSelectCustomTemplate(file);
-  };
+  const handleSelectTemplate = useCallback(
+    (file: File) => {
+      onClearError?.();
+      onSelectCustomTemplate(file);
+    },
+    [onClearError, onSelectCustomTemplate],
+  );
 
   const handleClearTemplate = () => {
     onClearError?.();
     onClearTemplate();
   };
 
-  const handleSelectMedia = (file: File) => {
-    onClearError?.();
-    onSelectMediaFile(file);
-  };
+  const handleSelectMedia = useCallback(
+    (file: File) => {
+      onClearError?.();
+      onSelectMediaFile(file);
+    },
+    [onClearError, onSelectMediaFile],
+  );
 
   const handleClearMedia = () => {
     onClearError?.();
     onClearMedia();
   };
 
-  let disabledReason = '';
-  if (!manifest && !media) {
-    disabledReason = 'Isi template dan foto atau video dulu';
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const clipboard = e.clipboardData;
+      if (!clipboard) return;
+
+      let imageFile: File | null = null;
+      for (const item of Array.from(clipboard.items)) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          imageFile = item.getAsFile();
+          if (imageFile) break;
+        }
+      }
+      if (!imageFile) {
+        for (const file of Array.from(clipboard.files)) {
+          if (file.type.startsWith('image/')) {
+            imageFile = file;
+            break;
+          }
+        }
+      }
+
+      if (!imageFile) return;
+
+      e.preventDefault();
+      if (!media) {
+        handleSelectMedia(imageFile);
+      } else if (!manifest) {
+        handleSelectTemplate(imageFile);
+      } else {
+        handleSelectMedia(imageFile);
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => {
+      window.removeEventListener('paste', handlePaste);
+    };
+  }, [handleSelectMedia, handleSelectTemplate, manifest, media]);
+
+  useEffect(() => {
+    if (!isReady || isLoading) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'BUTTON' ||
+          tag === 'A' ||
+          target.isContentEditable ||
+          target.closest('[role="button"]')
+        ) {
+          return;
+        }
+      }
+      e.preventDefault();
+      onProceedToEditor();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLoading, isReady, onProceedToEditor]);
+
+  let helperText = '';
+  if (isLoading) {
+    helperText = 'Sedang memproses file di peramban...';
+  } else if (isReady) {
+    helperText = 'Siap! Klik untuk atur posisi foto di dalam template';
+  } else if (!manifest && !media) {
+    helperText = 'Isi template dan foto atau video dulu';
   } else if (!manifest) {
-    disabledReason = 'Pilih template dulu';
+    helperText = 'Pilih template dulu';
   } else if (!media) {
-    disabledReason = 'Pilih foto atau video dulu';
+    helperText = 'Pilih foto atau video dulu';
   }
 
   const validateTemplate = (file: File) => {
@@ -251,7 +332,39 @@ export function Hero({
       </header>
 
       {/* Two Panes Row */}
-      <section aria-label="Area unggah template dan media" className="anim-hero-panes">
+      <section aria-label="Area unggah template dan media" aria-busy={isLoading} className="anim-hero-panes">
+        {errorMessage && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '20px',
+              padding: '12px 16px',
+              backgroundColor: 'var(--sand)',
+              border: '3px solid var(--ink)',
+              borderRadius: 'var(--radius)',
+              boxShadow: '4px 4px 0 var(--ink)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--ink)' }}>{errorMessage}</span>
+            {onClearError && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={onClearError}
+                aria-label="Tutup pesan kesalahan"
+              >
+                Tutup
+              </Button>
+            )}
+          </div>
+        )}
+
         <div
           style={{
             display: 'grid',
@@ -271,7 +384,6 @@ export function Hero({
             onSelectFile={handleSelectTemplate}
             onClear={handleClearTemplate}
             validate={validateTemplate}
-            errorMessage={errorMessage}
           />
 
           {/* Right Pane: Media */}
@@ -291,14 +403,26 @@ export function Hero({
             onSelectFile={handleSelectMedia}
             onClear={handleClearMedia}
             validate={validateMedia}
-            errorMessage={errorMessage}
           />
         </div>
+
+        <p
+          style={{
+            marginTop: '14px',
+            textAlign: 'center',
+            fontSize: '13px',
+            fontWeight: 700,
+            color: 'var(--ink)',
+            opacity: 0.78,
+          }}
+        >
+          Tips: Bisa langsung tempel gambar dengan Ctrl+V
+        </p>
 
         {/* Primary Action Button */}
         <div
           style={{
-            marginTop: '28px',
+            marginTop: '24px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -307,18 +431,18 @@ export function Hero({
         >
           <Button
             type="button"
-            variant="primary"
+            variant={isReady && !isLoading ? 'mint' : 'primary'}
             size="lg"
-            disabled={!isReady}
+            disabled={!isReady || isLoading}
             onClick={onProceedToEditor}
-            style={{ minWidth: '220px' }}
+            style={{ minWidth: '240px' }}
           >
-            Lanjut ke editor
+            {isLoading ? 'Memuat file...' : 'Lanjut ke editor'}
           </Button>
 
-          {disabledReason && (
-            <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)', opacity: 0.8 }}>
-              {disabledReason}
+          {helperText && (
+            <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)', opacity: isReady ? 0.95 : 0.8 }}>
+              {helperText}
             </p>
           )}
         </div>

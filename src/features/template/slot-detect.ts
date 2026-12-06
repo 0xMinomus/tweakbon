@@ -96,6 +96,9 @@ export function detectSlotFromAlpha(mask: AlphaMask, alphaThreshold = 0): SlotRe
     const rowOffset = y * width;
     for (let x = 0; x < width; x++) {
       const idx = rowOffset + x;
+      if (!isTransparent[idx]) {
+        continue;
+      }
       parent[idx] = idx;
       compMinX[idx] = x;
       compMaxX[idx] = x;

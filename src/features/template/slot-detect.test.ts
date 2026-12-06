@@ -255,6 +255,29 @@ describe('detectSlotFromAlpha', () => {
     expect(hasTransparentOpening(mask, 128)).toBe(true);
     expect(hasExteriorTransparency(mask, 128)).toBe(true);
   });
+
+  it('preserves normalized slot accuracy within 0.01 when downsampled from 4000x4000 to 512x512', () => {
+    const sourceSize = 4000;
+    const analysisDim = 512;
+    const scale = analysisDim / sourceSize;
+    const sourceSlot = { x: 800, y: 1000, width: 2400, height: 1800 };
+
+    const mask = createBuffer(analysisDim, analysisDim, {
+      x: Math.round(sourceSlot.x * scale),
+      y: Math.round(sourceSlot.y * scale),
+      width: Math.round(sourceSlot.width * scale),
+      height: Math.round(sourceSlot.height * scale),
+    });
+
+    const slot = detectSlotFromAlpha(mask, 128);
+    expect(slot).not.toBeNull();
+    if (!slot) return;
+
+    expect(Math.abs(slot.x - sourceSlot.x / sourceSize)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(slot.y - sourceSlot.y / sourceSize)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(slot.width - sourceSlot.width / sourceSize)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(slot.height - sourceSlot.height / sourceSize)).toBeLessThanOrEqual(0.01);
+  });
 });
 
 describe('hasTransparentOpening', () => {

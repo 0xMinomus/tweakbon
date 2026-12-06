@@ -3,6 +3,50 @@ import type { TemplateManifest } from '../../types/template';
 import { detectSlotFromAlpha, hasTransparentOpening } from '../template/slot-detect';
 import { buildTemplateManifest } from '../template/build-manifest';
 
+const MAX_ANALYSIS_DIM = 512;
+
+function extractAnalysisAlphaMask(
+  source: HTMLVideoElement | ImageBitmap,
+  width: number,
+  height: number,
+  errorMessage: string,
+): { width: number; height: number; data: Uint8ClampedArray } {
+  const analysisScale = Math.min(1, MAX_ANALYSIS_DIM / Math.max(width, height));
+  const analysisW = Math.max(1, Math.round(width * analysisScale));
+  const analysisH = Math.max(1, Math.round(height * analysisScale));
+
+  let imageData: ImageData;
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(analysisW, analysisH);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      throw new Error(errorMessage);
+    }
+    ctx.drawImage(source, 0, 0, analysisW, analysisH);
+    imageData = ctx.getImageData(0, 0, analysisW, analysisH);
+    canvas.width = 0;
+    canvas.height = 0;
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = analysisW;
+    canvas.height = analysisH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      throw new Error(errorMessage);
+    }
+    ctx.drawImage(source, 0, 0, analysisW, analysisH);
+    imageData = ctx.getImageData(0, 0, analysisW, analysisH);
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  return {
+    width: analysisW,
+    height: analysisH,
+    data: imageData.data,
+  };
+}
+
 function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true;
   return /\.(jpe?g|png|webp|avif|gif)$/i.test(file.name);
@@ -232,32 +276,8 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
         throw new Error('Gagal membaca dimensi video template.');
       }
 
-      let imageData: ImageData;
-      if (typeof OffscreenCanvas !== 'undefined') {
-        const canvas = new OffscreenCanvas(width, height);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          throw new Error('Gagal memproses video template.');
-        }
-        ctx.drawImage(video, 0, 0, width, height);
-        imageData = ctx.getImageData(0, 0, width, height);
-      } else {
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          throw new Error('Gagal memproses video template.');
-        }
-        ctx.drawImage(video, 0, 0, width, height);
-        imageData = ctx.getImageData(0, 0, width, height);
-      }
-
-      const alphaMask = {
-        width,
-        height,
-        data: imageData.data,
-      };
+      const alphaMask = extractAnalysisAlphaMask(video, width, height, 'Gagal memproses video template.');
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
       const slot = detectSlotFromAlpha(alphaMask, 128);
       const needsHole = !hasTransparentOpening(alphaMask, 128);
 
@@ -313,42 +333,6 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
       throw new Error('Gagal membaca file gambar.', { cause: err });
     });
 
-    const width = bitmap.width;
-    const height = bitmap.height;
-    let imageData: ImageData;
-
-    if (typeof OffscreenCanvas !== 'undefined') {
-      const canvas = new OffscreenCanvas(width, height);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        bitmap.close();
-        URL.revokeObjectURL(objectUrl);
-        throw new Error('Gagal memproses gambar template.');
-      }
-      ctx.drawImage(bitmap, 0, 0);
-      imageData = ctx.getImageData(0, 0, width, height);
-    } else {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        bitmap.close();
-        URL.revokeObjectURL(objectUrl);
-        throw new Error('Gagal memproses gambar template.');
-      }
-      ctx.drawImage(bitmap, 0, 0);
-      imageData = ctx.getImageData(0, 0, width, height);
-    }
-
-    const alphaMask = {
-      width,
-      height,
-      data: imageData.data,
-    };
-    const slot = detectSlotFromAlpha(alphaMask, 128);
-    const needsHole = !hasTransparentOpening(alphaMask, 128);
-
     let released = false;
     const release = () => {
       if (released) return;
@@ -357,38 +341,50 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
       URL.revokeObjectURL(objectUrl);
     };
 
-    const manifest: TemplateManifest = {
-      ...buildTemplateManifest(
-        slot
-          ? {
-              kind: 'image',
-              width,
-              height,
-              slot,
-            }
-          : {
-              kind: 'image',
-              width,
-              height,
-            },
-      ),
-      src: objectUrl,
-    };
+    try {
+      const width = bitmap.width;
+      const height = bitmap.height;
+      const alphaMask = extractAnalysisAlphaMask(bitmap, width, height, 'Gagal memproses gambar template.');
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      const slot = detectSlotFromAlpha(alphaMask, 128);
+      const needsHole = !hasTransparentOpening(alphaMask, 128);
 
-    const template: TemplateImage = {
-      kind: 'image',
-      source: bitmap,
-      width,
-      height,
-      release,
-    };
+      const manifest: TemplateManifest = {
+        ...buildTemplateManifest(
+          slot
+            ? {
+                kind: 'image',
+                width,
+                height,
+                slot,
+              }
+            : {
+                kind: 'image',
+                width,
+                height,
+              },
+        ),
+        src: objectUrl,
+      };
 
-    return {
-      manifest,
-      template,
-      needsHole,
-      release,
-    };
+      const template: TemplateImage = {
+        kind: 'image',
+        source: bitmap,
+        width,
+        height,
+        release,
+      };
+
+      return {
+        manifest,
+        template,
+        needsHole,
+        release,
+      };
+    } catch (err) {
+      release();
+      throw err;
+    }
   }
 
   throw new Error('Format file tidak didukung. Harap pilih file gambar (PNG) atau video (MP4).');

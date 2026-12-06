@@ -1,6 +1,14 @@
-import { type ChangeEvent } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import type { BackdropMode, VideoTrim } from '../types/editor';
+import type { StillFormat } from '../features/export/export';
 import { Button } from './Button';
+
+const STILL_FORMATS: Array<{ value: StillFormat; label: string; hint: string }> = [
+  { value: 'png', label: 'PNG', hint: 'Jernih · transparan' },
+  { value: 'jpg', label: 'JPG', hint: 'Ukuran kecil · latar putih' },
+  { value: 'webp', label: 'WebP', hint: 'Ringan · modern' },
+  { value: 'pdf', label: 'PDF', hint: 'Siap cetak / dokumen' },
+];
 
 export interface ControlPanelProps {
   scale: number;
@@ -28,7 +36,7 @@ export interface ControlPanelProps {
   onChangeBackdrop?: (next: BackdropMode) => void;
   onOpenTemplateBackground?: () => void;
   onChangeTrim?: (next: VideoTrim) => void;
-  onDownloadStill: () => void;
+  onDownloadStill: (format?: StillFormat) => void;
   onDownloadMotion?: () => void;
   onChangeMedia?: () => void;
   onChangePhoto?: () => void;
@@ -71,6 +79,30 @@ export function ControlPanel({
   onInteractionEnd,
   className = '',
 }: ControlPanelProps) {
+  const [selectedFormat, setSelectedFormat] = useState<StillFormat>('png');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const splitMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (splitMenuRef.current && !splitMenuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
   const hasMediaRecorder = typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined';
   const canDownloadVideo = Boolean(
     (showVideoDownload ?? (templateKind === 'video' || mediaKind === 'video')) &&
@@ -606,16 +638,60 @@ export function ControlPanel({
 
       {/* Main Download actions */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          onClick={onDownloadStill}
-          disabled={isExporting}
-          style={{ width: '100%' }}
-        >
-          {isExporting ? 'Memproses...' : 'Unduh gambar (PNG)'}
-        </Button>
+        <div ref={splitMenuRef} className="split-download-wrap">
+          {menuOpen && (
+            <div className="split-download-menu" role="menu" aria-label="Pilih format file unduhan">
+              {STILL_FORMATS.map((opt) => {
+                const active = selectedFormat === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    className={`split-download-option ${active ? 'split-download-option-active' : ''}`}
+                    onClick={() => {
+                      setSelectedFormat(opt.value);
+                      setMenuOpen(false);
+                      onDownloadStill(opt.value);
+                    }}
+                  >
+                    <span style={{ fontSize: '14px', fontWeight: 900 }}>{opt.label}</span>
+                    <span style={{ fontSize: '12px', fontWeight: 700, opacity: 0.8 }}>{opt.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            className={`split-download-btn ${isExporting ? 'split-download-btn-disabled' : ''}`}
+          >
+            <button
+              type="button"
+              className="split-download-main"
+              onClick={() => {
+                setMenuOpen(false);
+                onDownloadStill(selectedFormat);
+              }}
+              disabled={isExporting}
+              aria-label={`Unduh gambar format ${selectedFormat.toUpperCase()}`}
+            >
+              {isExporting ? 'Memproses...' : `Unduh ${selectedFormat.toUpperCase()}`}
+            </button>
+            <button
+              type="button"
+              className="split-download-toggle"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              disabled={isExporting}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Pilih format unduhan"
+            >
+              {menuOpen ? '▴' : '▾'}
+            </button>
+          </div>
+        </div>
 
         {canDownloadVideo && (
           <Button

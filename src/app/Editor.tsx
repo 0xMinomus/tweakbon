@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, type ChangeEvent, type DragEvent } from 'react';
 import type { EditorSession } from './useEditorSession';
-import { exportStill, exportMotion } from '../features/export/export';
+import { exportStill, exportPdf, exportMotion, type StillFormat } from '../features/export/export';
 import type { FrameInput } from '../features/render/compositor';
 import { isUncovered, drawSizeInSlot } from '../features/editor/transform';
 import { CanvasStage } from '../components/CanvasStage';
@@ -242,23 +242,30 @@ export function Editor({ session, onBack }: EditorProps) {
     return base;
   };
 
-  const handleDownloadStill = async () => {
+  const handleDownloadStill = async (format: StillFormat = 'png') => {
     const input = buildFrameInput();
     if (!input || !manifest) return;
     setIsExporting(true);
     setExportError(null);
 
     try {
-      const blob = await exportStill(input, 'image/png');
+      const blob =
+        format === 'pdf'
+          ? await exportPdf(input)
+          : format === 'jpg'
+            ? await exportStill(input, 'image/jpeg', 0.92)
+            : format === 'webp'
+              ? await exportStill(input, 'image/webp', 0.92)
+              : await exportStill(input, 'image/png');
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `tweakbon-${manifest.id}.png`;
+      link.download = `tweakbon-${manifest.id}.${format}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showExportToast('Berhasil diunduh!');
+      showExportToast(`Berhasil diunduh (${format.toUpperCase()})!`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor gambar';
       setExportError(msg);

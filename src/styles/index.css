@@ -585,6 +585,119 @@ html.cursor-plane-active *::-moz-range-track {
   opacity: 0.85;
 }
 
+.split-download-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.split-download-btn {
+  display: flex;
+  width: 100%;
+  border: var(--border-width) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-hard);
+  background-color: var(--sun);
+  overflow: hidden;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.split-download-btn:hover:not(.split-download-btn-disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.split-download-btn:active:not(.split-download-btn-disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.split-download-btn-disabled {
+  opacity: 0.6;
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.split-download-main,
+.split-download-toggle {
+  border: none;
+  background: transparent;
+  font-family: var(--font-system);
+  font-weight: 800;
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.split-download-main:disabled,
+.split-download-toggle:disabled {
+  cursor: not-allowed;
+}
+
+.split-download-main {
+  flex: 1;
+  padding: 14px 16px;
+  font-size: 17px;
+}
+
+.split-download-toggle {
+  width: 52px;
+  padding: 14px 0;
+  border-left: var(--border-width) solid var(--ink);
+  font-size: 16px;
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.split-download-toggle:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.48);
+}
+
+.split-download-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background-color: #FFFFFF;
+  border: var(--border-width) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-hard-lg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.split-download-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 2px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--font-system);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.split-download-option:hover {
+  background-color: var(--paper);
+  border-color: var(--ink);
+}
+
+.split-download-option-active {
+  background-color: var(--mint);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-reveal,
   .anim-hero-title,

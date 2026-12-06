@@ -1,5 +1,8 @@
 import { drawFrame, type FrameInput } from '../render/compositor';
 
+export type StillFormat = 'png' | 'jpg' | 'webp' | 'pdf';
+export type StillMime = 'image/png' | 'image/jpeg' | 'image/webp';
+
 function pickVideoMimeType(): string | undefined {
   const candidates = [
     'video/mp4;codecs=avc1.42E01E',
@@ -26,17 +29,21 @@ function resolveVideoMimeType(grantedType?: string): string {
 
 export async function exportStill(
   input: FrameInput,
-  mime: 'image/png' | 'image/jpeg' = 'image/png',
+  mime: StillMime = 'image/png',
   quality?: number,
 ): Promise<Blob> {
   const width = input.manifest.naturalWidth || input.template.width;
   const height = input.manifest.naturalHeight || input.template.height;
+  const effectiveInput: FrameInput =
+    mime === 'image/jpeg' && (!input.backdrop || input.backdrop === 'transparent')
+      ? { ...input, backdrop: 'white' }
+      : input;
 
   if (typeof OffscreenCanvas !== 'undefined' && typeof OffscreenCanvas.prototype.convertToBlob === 'function') {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Gagal membuat 2D context untuk export.');
-    drawFrame(ctx as unknown as CanvasRenderingContext2D, input, width, height);
+    drawFrame(ctx as unknown as CanvasRenderingContext2D, effectiveInput, width, height);
     const blob = await canvas.convertToBlob({ type: mime, quality });
     if (!blob) throw new Error('Gagal menghasilkan file gambar.');
     return blob;
@@ -47,7 +54,7 @@ export async function exportStill(
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Gagal membuat 2D context untuk export.');
-  drawFrame(ctx, input, width, height);
+  drawFrame(ctx, effectiveInput, width, height);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -62,6 +69,91 @@ export async function exportStill(
       quality,
     );
   });
+}
+
+/**
+ * Wraps a JPEG byte stream into a valid single-page PDF 1.4 document with exact xref offsets.
+ */
+export function buildSingleImagePdf(
+  jpegBytes: Uint8Array,
+  widthPx: number,
+  heightPx: number,
+): Uint8Array<ArrayBuffer> {
+  const safeW = Math.max(1, Math.round(widthPx));
+  const safeH = Math.max(1, Math.round(heightPx));
+  const maxPt = 595.28;
+  const scale = maxPt / Math.max(safeW, safeH);
+  const pageW = Number((safeW * scale).toFixed(2));
+  const pageH = Number((safeH * scale).toFixed(2));
+
+  const encoder = new TextEncoder();
+  const contentStream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+  const contentBytes = encoder.encode(contentStream);
+
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [0]; // object 0 is free
+  let cursor = 0;
+
+  const pushBytes = (bytes: Uint8Array) => {
+    chunks.push(bytes);
+    cursor += bytes.byteLength;
+  };
+  const pushStr = (text: string) => {
+    pushBytes(encoder.encode(text));
+  };
+
+  pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+  offsets.push(cursor); // obj 1: Catalog
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  offsets.push(cursor); // obj 2: Pages
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+  offsets.push(cursor); // obj 3: Page
+  pushStr(
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`,
+  );
+
+  offsets.push(cursor); // obj 4: Image XObject
+  pushStr(
+    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${safeW} /Height ${safeH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.byteLength} >>\nstream\n`,
+  );
+  pushBytes(jpegBytes);
+  pushStr('\nendstream\nendobj\n');
+
+  offsets.push(cursor); // obj 5: Page Content
+  pushStr(`5 0 obj\n<< /Length ${contentBytes.byteLength} >>\nstream\n`);
+  pushBytes(contentBytes);
+  pushStr('endstream\nendobj\n');
+
+  const xrefStart = cursor;
+  pushStr(`xref\n0 ${offsets.length}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i < offsets.length; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`,
+  );
+
+  const out = new Uint8Array(new ArrayBuffer(cursor));
+  let pos = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, pos);
+    pos += chunk.byteLength;
+  }
+  return out;
+}
+
+export async function exportPdf(input: FrameInput): Promise<Blob> {
+  const width = input.manifest.naturalWidth || input.template.width;
+  const height = input.manifest.naturalHeight || input.template.height;
+  const jpegBlob = await exportStill(input, 'image/jpeg', 0.95);
+  const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+  const pdfBytes = buildSingleImagePdf(jpegBytes, width, height);
+  return new Blob([pdfBytes], { type: 'application/pdf' });
 }
 
 export async function exportMotion(input: FrameInput, durationSeconds: number): Promise<Blob> {

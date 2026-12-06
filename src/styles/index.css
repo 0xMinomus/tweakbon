@@ -373,11 +373,16 @@ html.cursor-plane-active *::-moz-range-track {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes revealSlide {
+  from { transform: translateY(10px); }
+  to { transform: translateY(0); }
+}
+
 .anim-reveal {
   animation: revealUp 340ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
-.anim-hero-title { animation: revealUp 340ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.anim-hero-title { animation: revealSlide 340ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .anim-hero-panes { animation: revealUp 340ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both; }
 .anim-hero-steps { animation: revealUp 340ms cubic-bezier(0.23, 1, 0.32, 1) 160ms both; }
 

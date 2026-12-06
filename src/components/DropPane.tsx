@@ -106,7 +106,7 @@ export function DropPane({
       onKeyDown={!filled ? handleKeyDown : undefined}
       role={!filled ? 'button' : undefined}
       tabIndex={!filled ? 0 : undefined}
-      aria-label={`${title}. ${subtitle}`}
+      aria-label={!filled ? `${title}. ${subtitle}` : undefined}
       style={{
         minHeight: '280px',
         border: '3px solid var(--ink)',
@@ -130,6 +130,8 @@ export function DropPane({
         className="sr-only"
         onChange={handleInputChange}
         tabIndex={-1}
+        hidden
+        aria-hidden="true"
       />
 
       {filled ? (
@@ -203,6 +205,7 @@ export function DropPane({
               stroke="var(--ink)"
               strokeWidth="2.5"
               strokeLinecap="square"
+              aria-hidden="true"
             >
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
@@ -222,21 +225,13 @@ export function DropPane({
             {title}
           </p>
 
-          <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', opacity: 0.8, maxWidth: '280px' }}>
+          <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', opacity: 0.85, maxWidth: '280px' }}>
             {subtitle}
           </p>
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleClick();
-            }}
-          >
+          <span className="btn btn-secondary btn-sm" aria-hidden="true">
             Pilih file
-          </Button>
+          </span>
         </div>
       )}
 

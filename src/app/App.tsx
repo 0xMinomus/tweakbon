@@ -1,17 +1,41 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useEditorSession } from './useEditorSession';
 import { Hero } from './Hero';
-import { Editor } from './Editor';
 import { PlaneCursor } from '../components/PlaneCursor';
 import { SiteFooter } from '../components/SiteFooter';
+
+const loadEditor = () => import('./Editor');
+const Editor = lazy(() => loadEditor().then((m) => ({ default: m.Editor })));
 
 export function App() {
   const [view, setView] = useState<'hero' | 'editor'>('hero');
   const session = useEditorSession(null);
   const { clearTemplate, clearMedia, setMedia, setCustomTemplate, error, clearError } = session;
 
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => {
+        void loadEditor();
+      });
+      return () => {
+        win.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(() => {
+      void loadEditor();
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   const handleSelectCustomTemplate = (file: File) => {
     clearError();
+    void loadEditor();
     void setCustomTemplate(file);
   };
 
@@ -22,6 +46,7 @@ export function App() {
 
   const handleSelectMediaFile = (file: File) => {
     clearError();
+    void loadEditor();
     void setMedia(file);
   };
 
@@ -58,7 +83,17 @@ export function App() {
             onProceedToEditor={handleProceedToEditor}
           />
         ) : (
-          <Editor session={session} onBack={handleBack} />
+          <Suspense
+            fallback={
+              <div className="container">
+                <div className="frame" role="status" style={{ textAlign: 'center', fontWeight: 800 }}>
+                  Memuat editor...
+                </div>
+              </div>
+            }
+          >
+            <Editor session={session} onBack={handleBack} />
+          </Suspense>
         )}
       </main>
       <SiteFooter />

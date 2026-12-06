@@ -1,13 +1,18 @@
-import { useState, useRef, useEffect, useCallback, type ChangeEvent, type DragEvent } from 'react';
+import { lazy, Suspense, useState, useRef, useEffect, useCallback, type ChangeEvent, type DragEvent } from 'react';
 import type { EditorSession } from './useEditorSession';
 import { exportStill, exportPdf, exportMotion, type StillFormat } from '../features/export/export';
 import type { FrameInput } from '../features/render/compositor';
 import { isUncovered, drawSizeInSlot } from '../features/editor/transform';
 import { CanvasStage } from '../components/CanvasStage';
 import { ControlPanel } from '../components/ControlPanel';
-import { PhotoCutoutEditor } from '../components/PhotoCutoutEditor';
-import { VideoKeyEditor } from '../components/VideoKeyEditor';
 import { Button } from '../components/Button';
+
+const PhotoCutoutEditor = lazy(() =>
+  import('../components/PhotoCutoutEditor').then((m) => ({ default: m.PhotoCutoutEditor })),
+);
+const VideoKeyEditor = lazy(() =>
+  import('../components/VideoKeyEditor').then((m) => ({ default: m.VideoKeyEditor })),
+);
 export interface EditorProps {
   session: EditorSession;
   onBack: () => void;
@@ -334,7 +339,7 @@ export function Editor({ session, onBack }: EditorProps) {
           <Button type="button" variant="sand" size="sm" onClick={onBack}>
             Kembali
           </Button>
-          <span style={{ fontSize: '20px', fontWeight: 900 }}>TWEAKBON</span>
+          <h1 style={{ fontSize: '20px', fontWeight: 900 }}>TWEAKBON</h1>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -374,6 +379,8 @@ export function Editor({ session, onBack }: EditorProps) {
         className="sr-only"
         onChange={handleTemplateInputChange}
         tabIndex={-1}
+        hidden
+        aria-hidden="true"
       />
       <input
         ref={photoInputRef}
@@ -382,6 +389,8 @@ export function Editor({ session, onBack }: EditorProps) {
         className="sr-only"
         onChange={handlePhotoInputChange}
         tabIndex={-1}
+        hidden
+        aria-hidden="true"
       />
 
       {/* Export success toast */}
@@ -464,7 +473,7 @@ export function Editor({ session, onBack }: EditorProps) {
                 <span>
                   {manifest.name} · {manifest.naturalWidth} × {manifest.naturalHeight} px
                 </span>
-                <span style={{ opacity: 0.75 }}>Tarik foto/video baru ke sini atau tempel dengan Ctrl+V</span>
+                <span style={{ opacity: 0.85 }}>Tarik foto/video baru ke sini atau tempel dengan Ctrl+V</span>
               </div>
             </>
           ) : (
@@ -528,23 +537,39 @@ export function Editor({ session, onBack }: EditorProps) {
 
           {openPanel === 'template' && template?.kind === 'image' && (
             <div style={{ marginTop: '20px' }}>
-              <PhotoCutoutEditor
-                template={template}
-                mask={templateMask}
-                onChange={setTemplateMask}
-                onClose={() => setOpenPanel('none')}
-              />
+              <Suspense
+                fallback={
+                  <div className="frame frame-paper" role="status" style={{ fontWeight: 800, textAlign: 'center' }}>
+                    Memuat alat hapus latar...
+                  </div>
+                }
+              >
+                <PhotoCutoutEditor
+                  template={template}
+                  mask={templateMask}
+                  onChange={setTemplateMask}
+                  onClose={() => setOpenPanel('none')}
+                />
+              </Suspense>
             </div>
           )}
 
           {openPanel === 'template' && template?.kind === 'video' && (
             <div style={{ marginTop: '20px' }}>
-              <VideoKeyEditor
-                template={template}
-                chroma={templateChroma}
-                onChangeChroma={setTemplateChroma}
-                onClose={() => setOpenPanel('none')}
-              />
+              <Suspense
+                fallback={
+                  <div className="frame frame-paper" role="status" style={{ fontWeight: 800, textAlign: 'center' }}>
+                    Memuat alat hapus latar...
+                  </div>
+                }
+              >
+                <VideoKeyEditor
+                  template={template}
+                  chroma={templateChroma}
+                  onChangeChroma={setTemplateChroma}
+                  onClose={() => setOpenPanel('none')}
+                />
+              </Suspense>
             </div>
           )}
         </section>

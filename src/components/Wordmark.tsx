@@ -58,9 +58,10 @@ const passes = [
 
 type WordmarkProps = {
   className?: string;
+  decorative?: boolean;
 };
 
-export function Wordmark({ className }: WordmarkProps) {
+export function Wordmark({ className, decorative = false }: WordmarkProps) {
   // React 19 renders useId as «r0»; guillemets break an id reference, so keep it plain.
   const uid = `wm${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
 
@@ -68,11 +69,12 @@ export function Wordmark({ className }: WordmarkProps) {
     <svg
       className={className}
       viewBox="0 0 1112 254"
-      role="img"
-      aria-labelledby={`${uid}-title`}
+      role={decorative ? undefined : 'img'}
+      aria-labelledby={decorative ? undefined : `${uid}-title`}
+      aria-hidden={decorative ? true : undefined}
       focusable="false"
     >
-      <title id={`${uid}-title`}>Tweakbon</title>
+      {!decorative && <title id={`${uid}-title`}>Tweakbon</title>}
       <defs>
         {letters.map(({ glyph }) => (
           <g id={`${uid}-${glyph}`} key={glyph}>

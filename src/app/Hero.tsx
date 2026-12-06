@@ -314,7 +314,8 @@ export function Hero({
         </div>
 
         <h1 className="hero-wordmark">
-          <Wordmark className="wordmark" />
+          <span className="sr-only">Tweakbon</span>
+          <Wordmark className="wordmark" decorative />
         </h1>
 
         <p
@@ -413,7 +414,7 @@ export function Hero({
             fontSize: '13px',
             fontWeight: 700,
             color: 'var(--ink)',
-            opacity: 0.78,
+            opacity: 0.85,
           }}
         >
           Tips: Bisa langsung tempel gambar dengan Ctrl+V
@@ -441,7 +442,7 @@ export function Hero({
           </Button>
 
           {helperText && (
-            <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)', opacity: isReady ? 0.95 : 0.8 }}>
+            <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)', opacity: isReady ? 0.95 : 0.85 }}>
               {helperText}
             </p>
           )}
@@ -478,7 +479,7 @@ export function Hero({
             >
               LANGKAH 1
             </span>
-            <h3 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PILIH TEMPLATE</h3>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PILIH TEMPLATE</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
               Unggah foto atau video template. Bisa yang sudah transparan atau hapus latarnya di editor.
             </p>
@@ -505,7 +506,7 @@ export function Hero({
             >
               LANGKAH 2
             </span>
-            <h3 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PASANG FOTO</h3>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PASANG FOTO</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
               Tarik foto favoritmu, lalu sesuaikan posisi dan ukurannya dengan mudah.
             </p>
@@ -532,7 +533,7 @@ export function Hero({
             >
               LANGKAH 3
             </span>
-            <h3 style={{ fontSize: '18px', margin: '12px 0 6px' }}>UNDUH HASIL</h3>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>UNDUH HASIL</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
               Unduh gambar PNG jernih atau video langsung ke perangkat tanpa watermark.
             </p>

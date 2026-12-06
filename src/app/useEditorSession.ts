@@ -306,7 +306,7 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
         }
       } catch (err) {
         if (!isMountedRef.current) return;
-        const msg = err instanceof Error ? err.message : 'Gagal memuat media';
+        const msg = err instanceof Error ? err.message : 'Failed to load media';
         setError(msg);
       } finally {
         if (isMountedRef.current) {
@@ -356,7 +356,7 @@ export function useEditorSession(initialManifest?: TemplateManifest | null): Edi
         }
       } catch (err) {
         if (!isMountedRef.current) return;
-        const msg = err instanceof Error ? err.message : 'Gagal memproses template kustom';
+        const msg = err instanceof Error ? err.message : 'Failed to process custom frame';
         setError(msg);
       } finally {
         if (isMountedRef.current) {

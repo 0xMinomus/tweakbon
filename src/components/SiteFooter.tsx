@@ -5,9 +5,9 @@ const linkClass = 'site-footer-link';
 const REPO_URL = 'https://github.com/0xMinomus/tweakbon';
 
 const projectLinks = [
-  { label: 'Dokumentasi', href: `${REPO_URL}#readme` },
-  { label: 'Privasi', href: `${REPO_URL}/blob/master/docs/privacy.md` },
-  { label: 'Laporkan masalah', href: `${REPO_URL}/issues/new/choose` },
+  { label: 'Docs', href: `${REPO_URL}#readme` },
+  { label: 'Privacy', href: `${REPO_URL}/blob/master/docs/privacy.md` },
+  { label: 'Report an issue', href: `${REPO_URL}/issues/new/choose` },
   { label: 'GitHub', href: REPO_URL },
 ];
 
@@ -17,17 +17,17 @@ export function SiteFooter() {
       <div className="site-footer-inner">
         <div className="site-footer-brand">
           <Wordmark className="wordmark site-footer-wordmark" />
-          <p>Pasang fotomu ke template twibbon. Semua diproses di perangkatmu.</p>
+          <p>Drop your photo into any twibbon frame. Everything stays on your device.</p>
         </div>
 
-        <nav aria-label="Tautan situs" className="site-footer-col">
-          <h2 className="site-footer-heading">Situs</h2>
-          <a href="#top" className={linkClass}>Beranda</a>
-          <a href="#alur" className={linkClass}>Cara pakai</a>
+        <nav aria-label="Site links" className="site-footer-col">
+          <h2 className="site-footer-heading">Site</h2>
+          <a href="#top" className={linkClass}>Home</a>
+          <a href="#alur" className={linkClass}>How it works</a>
         </nav>
 
-        <nav aria-label="Tautan proyek" className="site-footer-col">
-          <h2 className="site-footer-heading">Proyek</h2>
+        <nav aria-label="Project links" className="site-footer-col">
+          <h2 className="site-footer-heading">Project</h2>
           {projectLinks.map((link) => (
             <a
               key={link.label}
@@ -44,7 +44,7 @@ export function SiteFooter() {
 
       <div className="site-footer-bottom">
         <span>TWEAKBON 2026</span>
-        <span>Dibuat untuk twibbon yang cepat dipakai.</span>
+        <span>Built for fast, no-fuss twibbons.</span>
       </div>
     </footer>
   );

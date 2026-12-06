@@ -241,72 +241,6 @@ h1, h2, h3, h4, h5, h6 {
   border-width: 0;
 }
 
-/* ---------- Paper-plane cursor ---------- */
-.cursor-plane {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 9999;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 160ms ease-out;
-  will-change: transform;
-  --plane-angle: 0deg;
-}
-
-.cursor-plane-visible {
-  opacity: 1;
-}
-
-.cursor-plane svg {
-  display: block;
-  animation: planeBank 2.6s ease-in-out infinite;
-}
-
-/* Idle: the plane hovers in place instead of vanishing. */
-.cursor-plane-idle svg {
-  animation: planeFloat 3.2s ease-in-out infinite;
-}
-
-@keyframes planeBank {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50% { transform: rotate(-3deg) translateY(-2px); }
-}
-
-@keyframes planeFloat {
-  0%, 100% { transform: rotate(-4deg) translateY(0) translateX(0); }
-  50% { transform: rotate(4deg) translateY(-6px) translateX(3px); }
-}
-
-/* The native cursor is hidden only where the plane is actually drawn.
-   Pseudo-elements are not matched by `*`, so slider thumbs/tracks and scrollbars
-   need their own rule. Vendor pseudo-elements are unknown to the other engine, and
-   one unknown selector invalidates a whole comma list, so each engine gets its own
-   rule. */
-html.cursor-plane-active,
-html.cursor-plane-active *,
-html.cursor-plane-active *::before,
-html.cursor-plane-active *::after {
-  cursor: none !important;
-}
-
-html.cursor-plane-active *::-webkit-slider-thumb,
-html.cursor-plane-active *::-webkit-slider-runnable-track,
-html.cursor-plane-active *::-webkit-scrollbar,
-html.cursor-plane-active *::-webkit-scrollbar-thumb {
-  cursor: none !important;
-}
-
-html.cursor-plane-active *::-moz-range-thumb,
-html.cursor-plane-active *::-moz-range-track {
-  cursor: none !important;
-}
-
-.cursor-plane-grabbing svg {
-  transform: scale(0.86) rotate(-8deg);
-  transition: transform 120ms ease-out;
-}
-
 /* Checkerboard background for transparent media preview */
 .checkerboard-bg {
   background-color: #ffffff;
@@ -711,11 +645,6 @@ html.cursor-plane-active *::-moz-range-track {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-  }
-  .cursor-plane,
-  .cursor-plane svg {
-    animation: none !important;
-    display: none !important;
   }
   .drop-pane:hover,
   .drop-pane-active,

@@ -186,7 +186,7 @@ export function Editor({ session, onBack }: EditorProps) {
     if (!file) return;
 
     if (!isSupportedMediaFile(file)) {
-      setExportError('Gunakan file foto atau video untuk mengganti media.');
+      setExportError('Use a photo or video file to replace your media.');
       return;
     }
 
@@ -270,9 +270,9 @@ export function Editor({ session, onBack }: EditorProps) {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showExportToast(`Berhasil diunduh (${format.toUpperCase()})!`);
+      showExportToast(`Downloaded (${format.toUpperCase()})!`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengekspor gambar';
+      const msg = err instanceof Error ? err.message : 'Failed to export image';
       setExportError(msg);
     } finally {
       setIsExporting(false);
@@ -300,9 +300,9 @@ export function Editor({ session, onBack }: EditorProps) {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showExportToast('Berhasil diunduh!');
+      showExportToast('Downloaded video!');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengekspor video';
+      const msg = err instanceof Error ? err.message : 'Failed to export video';
       setExportError(msg);
     } finally {
       setIsExporting(false);
@@ -319,7 +319,7 @@ export function Editor({ session, onBack }: EditorProps) {
     >
       {isDragOver && (
         <div className="editor-drop-overlay" aria-hidden="true">
-          <div className="editor-drop-overlay-card">Lepas untuk ganti foto/video</div>
+          <div className="editor-drop-overlay-card">Drop to swap photo or video</div>
         </div>
       )}
 
@@ -337,7 +337,7 @@ export function Editor({ session, onBack }: EditorProps) {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Button type="button" variant="sand" size="sm" onClick={onBack}>
-            Kembali
+            Back
           </Button>
           <h1 style={{ fontSize: '20px', fontWeight: 900 }}>TWEAKBON</h1>
         </div>
@@ -349,10 +349,10 @@ export function Editor({ session, onBack }: EditorProps) {
             size="sm"
             onClick={undo}
             disabled={!canUndo}
-            title="Urungkan (Ctrl+Z)"
-            aria-label="Urungkan perubahan"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo last change"
           >
-            Urungkan
+            Undo
           </Button>
           <Button
             type="button"
@@ -360,13 +360,13 @@ export function Editor({ session, onBack }: EditorProps) {
             size="sm"
             onClick={redo}
             disabled={!canRedo}
-            title="Ulangi (Ctrl+Shift+Z)"
-            aria-label="Ulangi perubahan"
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo change"
           >
-            Ulangi
+            Redo
           </Button>
           <Button type="button" variant="sky" size="sm" onClick={handleHeaderChangeTemplateClick}>
-            Ganti template
+            Swap frame
           </Button>
         </div>
       </header>
@@ -435,7 +435,7 @@ export function Editor({ session, onBack }: EditorProps) {
       {/* Main editor work area */}
       <div className="editor-workspace">
         {/* Canvas preview stage */}
-        <section aria-label="Pratinjau twibbon" className="editor-stage-col">
+        <section aria-label="Twibbon preview" className="editor-stage-col">
           {template && media && manifest ? (
             <>
               <CanvasStage
@@ -473,7 +473,7 @@ export function Editor({ session, onBack }: EditorProps) {
                 <span>
                   {manifest.name} · {manifest.naturalWidth} × {manifest.naturalHeight} px
                 </span>
-                <span style={{ opacity: 0.85 }}>Tarik foto/video baru ke sini atau tempel dengan Ctrl+V</span>
+                <span style={{ opacity: 0.85 }}>Drop a new photo/video here or paste with Ctrl+V</span>
               </div>
             </>
           ) : (
@@ -492,13 +492,13 @@ export function Editor({ session, onBack }: EditorProps) {
                 textAlign: 'center',
               }}
             >
-              <p style={{ fontWeight: 800 }}>{isLoading ? 'Memuat media...' : 'Media belum siap'}</p>
+              <p style={{ fontWeight: 800 }}>{isLoading ? 'Loading media...' : 'No media loaded'}</p>
             </div>
           )}
         </section>
 
         {/* Control panel */}
-        <section aria-label="Pengaturan posisi dan ukuran">
+        <section aria-label="Position and size controls">
           <ControlPanel
             scale={transform.scale}
             minScale={minScale}
@@ -540,7 +540,7 @@ export function Editor({ session, onBack }: EditorProps) {
               <Suspense
                 fallback={
                   <div className="frame frame-paper" role="status" style={{ fontWeight: 800, textAlign: 'center' }}>
-                    Memuat alat hapus latar...
+                    Loading background tool...
                   </div>
                 }
               >
@@ -559,7 +559,7 @@ export function Editor({ session, onBack }: EditorProps) {
               <Suspense
                 fallback={
                   <div className="frame frame-paper" role="status" style={{ fontWeight: 800, textAlign: 'center' }}>
-                    Memuat alat hapus latar...
+                    Loading background tool...
                   </div>
                 }
               >

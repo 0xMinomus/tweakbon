@@ -16,7 +16,7 @@ describe('buildTemplateManifest', () => {
 
     expect(manifest).toEqual({
       id: 'custom',
-      name: 'Template Kustom',
+      name: 'Custom Frame',
       kind: 'image',
       src: '',
       naturalWidth: 1080,

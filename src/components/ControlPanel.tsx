@@ -4,10 +4,10 @@ import type { StillFormat } from '../features/export/export';
 import { Button } from './Button';
 
 const STILL_FORMATS: Array<{ value: StillFormat; label: string; hint: string }> = [
-  { value: 'png', label: 'PNG', hint: 'Jernih · transparan' },
-  { value: 'jpg', label: 'JPG', hint: 'Ukuran kecil · latar putih' },
-  { value: 'webp', label: 'WebP', hint: 'Ringan · modern' },
-  { value: 'pdf', label: 'PDF', hint: 'Siap cetak / dokumen' },
+  { value: 'png', label: 'PNG', hint: 'Crisp · transparent' },
+  { value: 'jpg', label: 'JPG', hint: 'Small file · white bg' },
+  { value: 'webp', label: 'WebP', hint: 'Light · modern' },
+  { value: 'pdf', label: 'PDF', hint: 'Print-ready' },
 ];
 
 export interface ControlPanelProps {
@@ -169,7 +169,7 @@ export const ControlPanel = memo(function ControlPanel({
           }}
         >
           <p style={{ fontSize: '13px', fontWeight: 800, color: 'var(--ink)', lineHeight: 1.4 }}>
-            Template belum punya lubang. Hapus latar dulu supaya foto kamu kelihatan.
+            This frame has no transparent cutout yet. Remove its background so your photo shows through.
           </p>
           <Button
             type="button"
@@ -178,9 +178,9 @@ export const ControlPanel = memo(function ControlPanel({
             onClick={onOpenTemplateBackground}
             disabled={isExporting}
             style={{ width: '100%' }}
-            aria-label="Hapus latar template"
+            aria-label="Remove frame background"
           >
-            Hapus latar template
+            Remove frame background
           </Button>
         </div>
       )}
@@ -206,7 +206,7 @@ export const ControlPanel = memo(function ControlPanel({
             letterSpacing: '0.02em',
           }}
         >
-          Posisi Cepat
+          Quick Fit
         </span>
 
         <div
@@ -221,9 +221,9 @@ export const ControlPanel = memo(function ControlPanel({
             size="sm"
             variant="mint"
             onClick={handleFitCover}
-            aria-label="Penuhi bingkai dan tengahkan media"
+            aria-label="Fill the frame and center media"
           >
-            Isi Penuh
+            Fill
           </Button>
 
           {onFitContain && (
@@ -232,9 +232,9 @@ export const ControlPanel = memo(function ControlPanel({
               size="sm"
               variant="sky"
               onClick={onFitContain}
-              aria-label="Muatkan seluruh media di dalam bingkai tanpa ada bagian yang terpotong"
+              aria-label="Fit entire media inside the frame without cropping"
             >
-              Pas Utuh
+              Fit All
             </Button>
           )}
 
@@ -244,9 +244,9 @@ export const ControlPanel = memo(function ControlPanel({
               size="sm"
               variant="secondary"
               onClick={onCenter}
-              aria-label="Tengahkan media di dalam bingkai"
+              aria-label="Center media inside the frame"
             >
-              Tengah
+              Center
             </Button>
           )}
 
@@ -255,7 +255,7 @@ export const ControlPanel = memo(function ControlPanel({
             variant="sand"
             size="sm"
             onClick={onReset}
-            aria-label="Atur ulang posisi dan ukuran"
+            aria-label="Reset position and scale"
           >
             Reset
           </Button>
@@ -285,25 +285,25 @@ export const ControlPanel = memo(function ControlPanel({
                 flexWrap: 'wrap',
               }}
             >
-              <span>Foto lebih kecil dari bingkai</span>
+              <span>Photo is smaller than the frame</span>
               <Button
                 type="button"
                 size="sm"
                 variant="mint"
                 onClick={handleFitCover}
-                aria-label="Isi penuh bingkai untuk menutup celah"
+                aria-label="Fill frame to cover empty edges"
               >
-                Isi Penuh
+                Fill
               </Button>
             </div>
             {onChangeBackdrop && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span>Latar:</span>
+                <span>Backdrop:</span>
                 {(
                   [
-                    { value: 'transparent', label: 'Transparan' },
-                    { value: 'white', label: 'Putih' },
-                    { value: 'black', label: 'Hitam' },
+                    { value: 'transparent', label: 'Transparent' },
+                    { value: 'white', label: 'White' },
+                    { value: 'black', label: 'Black' },
                   ] as const
                 ).map((opt) => (
                   <Button
@@ -354,7 +354,7 @@ export const ControlPanel = memo(function ControlPanel({
                 letterSpacing: '0.02em',
               }}
             >
-              Ukuran Media
+              Scale
             </label>
             <span
               style={{
@@ -376,7 +376,7 @@ export const ControlPanel = memo(function ControlPanel({
               size="sm"
               onClick={handleZoomOut}
               disabled={scale <= minScale}
-              aria-label="Perkecil media"
+              aria-label="Zoom out media"
             >
               -
             </Button>
@@ -394,7 +394,7 @@ export const ControlPanel = memo(function ControlPanel({
               onPointerCancel={onInteractionEnd}
               onBlur={onInteractionEnd}
               className="range-slider"
-              aria-label="Atur perbesaran media"
+              aria-label="Media scale"
             />
 
             <Button
@@ -402,7 +402,7 @@ export const ControlPanel = memo(function ControlPanel({
               size="sm"
               onClick={handleZoomIn}
               disabled={scale >= maxScale}
-              aria-label="Perbesar media"
+              aria-label="Zoom in media"
             >
               +
             </Button>
@@ -429,7 +429,7 @@ export const ControlPanel = memo(function ControlPanel({
                 letterSpacing: '0.02em',
               }}
             >
-              Rotasi
+              Rotate
             </label>
             <span
               style={{
@@ -464,7 +464,7 @@ export const ControlPanel = memo(function ControlPanel({
               onPointerCancel={onInteractionEnd}
               onBlur={onInteractionEnd}
               className="range-slider"
-              aria-label="Atur sudut rotasi media"
+              aria-label="Media rotation angle"
             />
           )}
 
@@ -480,7 +480,7 @@ export const ControlPanel = memo(function ControlPanel({
               variant="sky"
               size="sm"
               onClick={handleRotateMinus90}
-              aria-label={`Putar 90 derajat berlawanan arah jarum jam (sudut saat ini ${roundedRotationDeg} derajat)`}
+              aria-label={`Rotate 90 degrees counter-clockwise (current angle ${roundedRotationDeg} degrees)`}
             >
               -90°
             </Button>
@@ -490,7 +490,7 @@ export const ControlPanel = memo(function ControlPanel({
               variant="sky"
               size="sm"
               onClick={handleRotate90}
-              aria-label={`Putar 90 derajat searah jarum jam (sudut saat ini ${roundedRotationDeg} derajat)`}
+              aria-label={`Rotate 90 degrees clockwise (current angle ${roundedRotationDeg} degrees)`}
             >
               +90°
             </Button>
@@ -502,7 +502,7 @@ export const ControlPanel = memo(function ControlPanel({
                 size="sm"
                 disabled={roundedRotationDeg === 0}
                 onClick={() => onSetRotation(0)}
-                aria-label="Setel rotasi ke 0 derajat"
+                aria-label="Reset rotation to 0 degrees"
               >
                 0°
               </Button>
@@ -514,9 +514,9 @@ export const ControlPanel = memo(function ControlPanel({
               size="sm"
               onClick={onFlip}
               aria-pressed={flipX}
-              aria-label="Balik horizontal"
+              aria-label="Flip horizontally"
             >
-              Balik
+              Flip
             </Button>
           </div>
         </div>
@@ -531,9 +531,9 @@ export const ControlPanel = memo(function ControlPanel({
           onClick={onOpenTemplateBackground}
           disabled={isExporting}
           style={{ width: '100%' }}
-          aria-label="Hapus latar template"
+          aria-label="Remove frame background"
         >
-          Hapus latar template
+          Remove frame background
         </Button>
       )}
 
@@ -559,13 +559,13 @@ export const ControlPanel = memo(function ControlPanel({
               letterSpacing: '0.02em',
             }}
           >
-            POTONG KLIP
+            TRIM CLIP
           </span>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label htmlFor="trim-start" style={{ fontSize: '13px', fontWeight: 800 }}>
-                Mulai
+                Start
               </label>
               <span
                 style={{
@@ -594,14 +594,14 @@ export const ControlPanel = memo(function ControlPanel({
                 onChangeTrim({ start: rounded, end: trim.end });
               }}
               className="range-slider"
-              aria-label="Titik mulai klip"
+              aria-label="Clip start time"
             />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label htmlFor="trim-end" style={{ fontSize: '13px', fontWeight: 800 }}>
-                Akhir
+                End
               </label>
               <span
                 style={{
@@ -630,7 +630,7 @@ export const ControlPanel = memo(function ControlPanel({
                 onChangeTrim({ start: trim.start, end: rounded });
               }}
               className="range-slider"
-              aria-label="Titik akhir klip"
+              aria-label="Clip end time"
             />
           </div>
         </div>
@@ -640,7 +640,7 @@ export const ControlPanel = memo(function ControlPanel({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div ref={splitMenuRef} className="split-download-wrap">
           {menuOpen && (
-            <div className="split-download-menu" role="menu" aria-label="Pilih format file unduhan">
+            <div className="split-download-menu" role="menu" aria-label="Choose download file format">
               {STILL_FORMATS.map((opt) => {
                 const active = selectedFormat === opt.value;
                 return (
@@ -674,9 +674,9 @@ export const ControlPanel = memo(function ControlPanel({
                 onDownloadStill(selectedFormat);
               }}
               disabled={isExporting}
-              aria-label={`Unduh gambar format ${selectedFormat.toUpperCase()}`}
+              aria-label={`Download ${selectedFormat.toUpperCase()} file`}
             >
-              {isExporting ? 'Memproses...' : `Unduh ${selectedFormat.toUpperCase()}`}
+              {isExporting ? 'Exporting...' : `Download ${selectedFormat.toUpperCase()}`}
             </button>
             <button
               type="button"
@@ -685,7 +685,7 @@ export const ControlPanel = memo(function ControlPanel({
               disabled={isExporting}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              aria-label="Pilih format unduhan"
+              aria-label="Choose download format"
             >
               {menuOpen ? '▴' : '▾'}
             </button>
@@ -701,7 +701,7 @@ export const ControlPanel = memo(function ControlPanel({
             disabled={isExporting}
             style={{ width: '100%' }}
           >
-            {isExporting ? 'Merekam video...' : 'Unduh video'}
+            {isExporting ? 'Recording video...' : 'Download video'}
           </Button>
         )}
 
@@ -713,15 +713,15 @@ export const ControlPanel = memo(function ControlPanel({
           disabled={isExporting}
           style={{ width: '100%' }}
         >
-          {mediaKind === 'video' ? 'Ganti video' : 'Ganti foto'}
+          {mediaKind === 'video' ? 'Swap video' : 'Swap photo'}
         </Button>
       </div>
 
       {/* Collapsible keyboard hints */}
       <details className="shortcuts-details">
-        <summary>Pintas keyboard</summary>
+        <summary>Keyboard shortcuts</summary>
         <div className="shortcuts-details-body">
-          Kanvas: Panah untuk geser (tahan Shift untuk geser lebih jauh), +/- untuk skala, R untuk putar, 0 untuk atur ulang. Editor: Ctrl+Z untuk urungkan, Ctrl+Shift+Z untuk ulangi.
+          Canvas: Arrow keys to nudge (hold Shift for bigger steps), +/- to zoom, R to rotate, 0 to reset, Space to peek. Editor: Ctrl+Z to undo, Ctrl+Shift+Z to redo.
         </div>
       </details>
     </div>

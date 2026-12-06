@@ -42,10 +42,10 @@ export async function exportStill(
   if (typeof OffscreenCanvas !== 'undefined' && typeof OffscreenCanvas.prototype.convertToBlob === 'function') {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Gagal membuat 2D context untuk export.');
+    if (!ctx) throw new Error('Failed to create 2D canvas context for export.');
     drawFrame(ctx as unknown as CanvasRenderingContext2D, effectiveInput, width, height);
     const blob = await canvas.convertToBlob({ type: mime, quality });
-    if (!blob) throw new Error('Gagal menghasilkan file gambar.');
+    if (!blob) throw new Error('Failed to generate image file.');
     return blob;
   }
 
@@ -53,14 +53,14 @@ export async function exportStill(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Gagal membuat 2D context untuk export.');
+  if (!ctx) throw new Error('Failed to create 2D canvas context for export.');
   drawFrame(ctx, effectiveInput, width, height);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          reject(new Error('Gagal menghasilkan file gambar.'));
+          reject(new Error('Failed to generate image file.'));
         } else {
           resolve(blob);
         }
@@ -165,14 +165,14 @@ export async function exportMotion(input: FrameInput, durationSeconds: number): 
   canvas.height = height;
 
   if (typeof MediaRecorder === 'undefined') {
-    throw new Error('MediaRecorder tidak didukung di peramban ini.');
+    throw new Error('Video recording is not supported in this browser.');
   }
   if (typeof canvas.captureStream !== 'function') {
-    throw new Error('captureStream tidak didukung di peramban ini.');
+    throw new Error('Canvas stream capture is not supported in this browser.');
   }
 
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Gagal membuat 2D context untuk export.');
+  if (!ctx) throw new Error('Failed to create 2D canvas context for export.');
 
   let duration = Number.isFinite(durationSeconds) && durationSeconds > 0
     ? durationSeconds
@@ -232,14 +232,14 @@ export async function exportMotion(input: FrameInput, durationSeconds: number): 
           };
           const onError = () => {
             cleanup();
-            reject(new Error('Gagal memuat video untuk ekspor.'));
+            reject(new Error('Failed to load video for export.'));
           };
           timer = window.setTimeout(() => {
             cleanup();
             if (userVideo.readyState >= 2) {
               resolve();
             } else {
-              reject(new Error('Batas waktu memuat video untuk ekspor terlampaui.'));
+              reject(new Error('Timed out while loading video for export.'));
             }
           }, 5000);
           userVideo.addEventListener('loadeddata', onReady, { once: true });
@@ -261,14 +261,14 @@ export async function exportMotion(input: FrameInput, durationSeconds: number): 
         };
         const onError = () => {
           cleanup();
-          reject(new Error('Gagal memposisikan video pada waktu mulai.'));
+          reject(new Error('Failed to seek video to start position.'));
         };
         timer = window.setTimeout(() => {
           cleanup();
           if (Math.abs(userVideo.currentTime - trimStart) < 0.2) {
             resolve();
           } else {
-            reject(new Error('Batas waktu memposisikan video terlampaui.'));
+            reject(new Error('Timed out while seeking video.'));
           }
         }, 5000);
 
@@ -341,7 +341,7 @@ export async function exportMotion(input: FrameInput, durationSeconds: number): 
 
     recorder.onerror = () => {
       cleanup();
-      reject(new Error('Perekaman video mengalami kesalahan.'));
+      reject(new Error('Video recording encountered an error.'));
     };
 
     recorder.onstop = () => {
@@ -349,7 +349,7 @@ export async function exportMotion(input: FrameInput, durationSeconds: number): 
       const finalType = resolveVideoMimeType(recorder.mimeType);
       const blob = new Blob(chunks, { type: finalType });
       if (blob.size === 0) {
-        reject(new Error('Gagal menghasilkan rekaman video.'));
+        reject(new Error('Failed to produce video recording.'));
       } else {
         resolve(blob);
       }

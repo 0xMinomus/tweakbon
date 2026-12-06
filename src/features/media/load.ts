@@ -59,11 +59,11 @@ function isVideoFile(file: File): boolean {
 
 export async function loadPhotoFile(file: File): Promise<PhotoMedia> {
   if (isVideoFile(file) || !isImageFile(file)) {
-    throw new Error('Gunakan file foto (JPG, PNG).');
+    throw new Error('Pick a photo file (JPG, PNG, WebP).');
   }
 
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch((err: unknown) => {
-    throw new Error('Gagal membaca file foto. Pastikan format file adalah JPG atau PNG.', { cause: err });
+    throw new Error('Could not read that photo. Make sure it is a valid JPG, PNG, or WebP.', { cause: err });
   });
 
   let released = false;
@@ -82,7 +82,7 @@ export async function loadPhotoFile(file: File): Promise<PhotoMedia> {
 
 export async function loadVideoFile(file: File): Promise<VideoMedia> {
   if (!isVideoFile(file)) {
-    throw new Error('Gunakan file video (MP4, WebM, atau MOV).');
+    throw new Error('Pick a video file (MP4, WebM, or MOV).');
   }
 
   const objectUrl = URL.createObjectURL(file);
@@ -116,11 +116,11 @@ export async function loadVideoFile(file: File): Promise<VideoMedia> {
       };
       const onError = () => {
         cleanup();
-        reject(new Error('Gagal memuat video. Pastikan format file valid dan tidak rusak.'));
+        reject(new Error('Could not load video. Make sure the file is valid and not corrupted.'));
       };
       timer = window.setTimeout(() => {
         cleanup();
-        reject(new Error('Gagal memuat video. Pastikan format file valid dan tidak rusak.'));
+        reject(new Error('Could not load video. Make sure the file is valid and not corrupted.'));
       }, timeoutMs);
 
       video.addEventListener(event, onEvent, { once: true });
@@ -142,7 +142,7 @@ export async function loadVideoFile(file: File): Promise<VideoMedia> {
     const height = video.videoHeight;
 
     if (!Number.isFinite(duration) || duration <= 0 || width <= 0 || height <= 0) {
-      throw new Error('Video tidak memiliki durasi atau dimensi yang valid.');
+      throw new Error('Video has invalid duration or dimensions.');
     }
 
     return {
@@ -158,7 +158,7 @@ export async function loadVideoFile(file: File): Promise<VideoMedia> {
     if (err instanceof Error) {
       throw err;
     }
-    throw new Error('Gagal memuat video. Pastikan format file valid dan tidak rusak.', { cause: err });
+    throw new Error('Could not load video. Make sure the file is valid and not corrupted.', { cause: err });
   }
 }
 
@@ -203,11 +203,11 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
         };
         const onError = () => {
           cleanup();
-          reject(new Error('Gagal memuat video template. Format file tidak valid atau rusak.'));
+          reject(new Error('Could not load frame video. Check that the file is valid.'));
         };
         pending.timer = window.setTimeout(() => {
           cleanup();
-          reject(new Error('Gagal membaca frame pertama video template.'));
+          reject(new Error('Could not read the first frame of the video.'));
         }, 3000);
         video.addEventListener('loadedmetadata', onLoaded, { once: true });
         video.addEventListener('error', onError, { once: true });
@@ -228,11 +228,11 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
           };
           const onError = () => {
             cleanup();
-            reject(new Error('Gagal memuat video template. Format file tidak valid atau rusak.'));
+            reject(new Error('Could not load frame video. Check that the file is valid.'));
           };
           pending.timer = window.setTimeout(() => {
             cleanup();
-            reject(new Error('Gagal membaca frame pertama video template.'));
+            reject(new Error('Could not read the first frame of the video.'));
           }, 3000);
           video.addEventListener('loadeddata', onLoaded, { once: true });
           video.addEventListener('error', onError, { once: true });
@@ -241,7 +241,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
 
       const duration = video.duration;
       if (!Number.isFinite(duration) || duration <= 0) {
-        throw new Error('Gagal membaca frame pertama video template.');
+        throw new Error('Could not read the first frame of the video.');
       }
 
       const targetTime = Math.min(0.1, duration / 2);
@@ -258,11 +258,11 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
         };
         const onError = () => {
           cleanup();
-          reject(new Error('Gagal membaca frame pertama video template.'));
+          reject(new Error('Could not read the first frame of the video.'));
         };
         pending.timer = window.setTimeout(() => {
           cleanup();
-          reject(new Error('Gagal membaca frame pertama video template.'));
+          reject(new Error('Could not read the first frame of the video.'));
         }, 3000);
         video.addEventListener('seeked', onSeeked, { once: true });
         video.addEventListener('error', onError, { once: true });
@@ -273,10 +273,10 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
       const height = video.videoHeight || video.height;
 
       if (width <= 0 || height <= 0) {
-        throw new Error('Gagal membaca dimensi video template.');
+        throw new Error('Could not read video frame dimensions.');
       }
 
-      const alphaMask = extractAnalysisAlphaMask(video, width, height, 'Gagal memproses video template.');
+      const alphaMask = extractAnalysisAlphaMask(video, width, height, 'Failed to process frame video.');
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
       const slot = detectSlotFromAlpha(alphaMask, 128);
       const needsHole = !hasTransparentOpening(alphaMask, 128);
@@ -330,7 +330,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
     const objectUrl = URL.createObjectURL(file);
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch((err: unknown) => {
       URL.revokeObjectURL(objectUrl);
-      throw new Error('Gagal membaca file gambar.', { cause: err });
+      throw new Error('Could not read that image file.', { cause: err });
     });
 
     let released = false;
@@ -344,7 +344,7 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
     try {
       const width = bitmap.width;
       const height = bitmap.height;
-      const alphaMask = extractAnalysisAlphaMask(bitmap, width, height, 'Gagal memproses gambar template.');
+      const alphaMask = extractAnalysisAlphaMask(bitmap, width, height, 'Failed to process frame image.');
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
       const slot = detectSlotFromAlpha(alphaMask, 128);
       const needsHole = !hasTransparentOpening(alphaMask, 128);
@@ -387,5 +387,5 @@ export async function loadCustomTemplateFile(file: File): Promise<CustomTemplate
     }
   }
 
-  throw new Error('Format file tidak didukung. Harap pilih file gambar (PNG) atau video (MP4).');
+  throw new Error('Unsupported file format. Pick an image (PNG, JPG, WebP) or video (MP4, WebM).');
 }

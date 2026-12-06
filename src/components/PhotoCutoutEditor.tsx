@@ -231,7 +231,7 @@ export function PhotoCutoutEditor({
     >
       {/* Header with Title and Coverage Badge */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: '15px', fontWeight: 900 }}>Hapus Latar Template</h3>
+        <h3 style={{ fontSize: '15px', fontWeight: 900 }}>Remove Frame Background</h3>
         <span
           style={{
             fontSize: '13px',
@@ -243,7 +243,7 @@ export function PhotoCutoutEditor({
             boxShadow: '2px 2px 0 var(--ink)',
           }}
         >
-          Sisa template: {coveragePercent}%
+          Frame left: {coveragePercent}%
         </span>
       </div>
 
@@ -264,7 +264,7 @@ export function PhotoCutoutEditor({
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Pratinjau penghapusan latar template"
+          aria-label="Frame background removal preview"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -292,7 +292,7 @@ export function PhotoCutoutEditor({
           variant={mode === 'wand' ? 'sun' : 'secondary'}
           aria-pressed={mode === 'wand'}
           onClick={() => setMode('wand')}
-          aria-label="Pilih mode magic wand"
+          aria-label="Select magic wand mode"
         >
           Magic wand
         </Button>
@@ -302,9 +302,9 @@ export function PhotoCutoutEditor({
           variant={mode === 'erase' ? 'sun' : 'secondary'}
           aria-pressed={mode === 'erase'}
           onClick={() => setMode('erase')}
-          aria-label="Pilih mode kuas hapus"
+          aria-label="Select eraser brush mode"
         >
-          Kuas hapus
+          Eraser
         </Button>
         <Button
           type="button"
@@ -312,9 +312,9 @@ export function PhotoCutoutEditor({
           variant={mode === 'restore' ? 'sun' : 'secondary'}
           aria-pressed={mode === 'restore'}
           onClick={() => setMode('restore')}
-          aria-label="Pilih mode kuas kembali"
+          aria-label="Select restore brush mode"
         >
-          Kuas kembali
+          Restore
         </Button>
       </div>
 
@@ -323,7 +323,7 @@ export function PhotoCutoutEditor({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <label htmlFor="cutout-tolerance" style={{ fontSize: '13px', fontWeight: 800 }}>
-              Toleransi warna
+              Color tolerance
             </label>
             <span
               style={{
@@ -347,14 +347,14 @@ export function PhotoCutoutEditor({
             value={tolerance}
             onChange={(e) => setTolerance(Number(e.target.value))}
             className="range-slider"
-            aria-label="Atur toleransi warna"
+            aria-label="Color tolerance"
           />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <label htmlFor="cutout-brush" style={{ fontSize: '13px', fontWeight: 800 }}>
-              Ukuran kuas
+              Brush size
             </label>
             <span
               style={{
@@ -378,7 +378,7 @@ export function PhotoCutoutEditor({
             value={brushSize}
             onChange={(e) => setBrushSize(Number(e.target.value))}
             className="range-slider"
-            aria-label="Atur ukuran kuas"
+            aria-label="Brush size"
           />
         </div>
       </div>
@@ -390,16 +390,16 @@ export function PhotoCutoutEditor({
           variant="sky"
           size="md"
           onClick={handleAuto}
-          aria-label="Hapus latar otomatis"
+          aria-label="Auto-erase background"
         >
-          Otomatis
+          Auto
         </Button>
         <Button
           type="button"
           variant="sand"
           size="md"
           onClick={handleReset}
-          aria-label="Atur ulang mask template"
+          aria-label="Reset frame mask"
         >
           Reset
         </Button>
@@ -408,9 +408,9 @@ export function PhotoCutoutEditor({
           variant="primary"
           size="md"
           onClick={onClose}
-          aria-label="Selesai mengedit latar template"
+          aria-label="Done editing frame background"
         >
-          Selesai
+          Done
         </Button>
       </div>
     </div>

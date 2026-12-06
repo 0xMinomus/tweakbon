@@ -13,7 +13,7 @@ export interface ManifestInput {
 export function buildTemplateManifest(input: ManifestInput): TemplateManifest {
   return {
     id: 'custom',
-    name: input.name ?? 'Template Kustom',
+    name: input.name ?? 'Custom Frame',
     kind: input.kind,
     src: '',
     naturalWidth: input.width,

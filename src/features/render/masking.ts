@@ -14,7 +14,7 @@ function getMaskCanvas(mask: CutoutMask): HTMLCanvasElement {
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Gagal membuat 2D context untuk masker.');
+    throw new Error('Failed to create 2D context for mask.');
   }
 
   const imgData = ctx.createImageData(mask.width, mask.height);
@@ -45,7 +45,7 @@ export function bakeMaskedTemplate(template: TemplateImage, mask: CutoutMask): H
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Gagal membuat 2D context untuk template.');
+    throw new Error('Failed to create 2D context for frame.');
   }
 
   ctx.drawImage(template.source, 0, 0, template.width, template.height);

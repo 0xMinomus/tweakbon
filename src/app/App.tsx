@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useEditorSession } from './useEditorSession';
 import { Hero } from './Hero';
-import { PlaneCursor } from '../components/PlaneCursor';
 import { SiteFooter } from '../components/SiteFooter';
 
 const loadEditor = () => import('./Editor');
@@ -46,7 +45,6 @@ export function App() {
 
   return (
     <>
-      <PlaneCursor />
       <main style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         {view === 'hero' ? (
           <Hero
@@ -66,7 +64,7 @@ export function App() {
             fallback={
               <div className="container">
                 <div className="frame" role="status" style={{ textAlign: 'center', fontWeight: 800 }}>
-                  Memuat editor...
+                  Loading editor...
                 </div>
               </div>
             }

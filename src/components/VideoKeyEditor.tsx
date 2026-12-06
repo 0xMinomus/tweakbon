@@ -142,7 +142,7 @@ export function VideoKeyEditor({
     >
       {/* Title */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: '15px', fontWeight: 900 }}>Hapus Latar Template</h3>
+        <h3 style={{ fontSize: '15px', fontWeight: 900 }}>Remove Frame Background</h3>
       </div>
 
       {/* Video Preview Canvas with Checkerboard Background */}
@@ -163,7 +163,7 @@ export function VideoKeyEditor({
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Pratinjau template video dengan hapus latar"
+          aria-label="Video frame chroma key preview"
           onPointerDown={handleCanvasPointerDown}
           style={{
             width: '100%',
@@ -190,7 +190,7 @@ export function VideoKeyEditor({
               pointerEvents: 'none',
             }}
           >
-            Klik pada template untuk mengambil warna latar
+            Click the frame to pick a background color
           </div>
         )}
       </div>
@@ -214,9 +214,9 @@ export function VideoKeyEditor({
             variant={chroma.enabled ? 'mint' : 'sand'}
             aria-pressed={chroma.enabled}
             onClick={() => onChangeChroma({ ...chroma, enabled: !chroma.enabled })}
-            aria-label="Alihkan hapus warna latar"
+            aria-label="Toggle background keying"
           >
-            {chroma.enabled ? 'Hapus latar: Aktif' : 'Hapus latar: Mati'}
+            {chroma.enabled ? 'Keying: On' : 'Keying: Off'}
           </Button>
 
           <Button
@@ -225,9 +225,9 @@ export function VideoKeyEditor({
             variant={isEyedropper ? 'sun' : 'secondary'}
             aria-pressed={isEyedropper}
             onClick={() => setIsEyedropper(!isEyedropper)}
-            aria-label="Ambil warna latar dari template"
+            aria-label="Pick background color from frame"
           >
-            {isEyedropper ? 'Membatalkan' : 'Ambil warna latar'}
+            {isEyedropper ? 'Cancel' : 'Pick color'}
           </Button>
 
           <div
@@ -261,7 +261,7 @@ export function VideoKeyEditor({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label htmlFor="chroma-similarity" style={{ fontSize: '13px', fontWeight: 800 }}>
-                Kekuatan
+                Strength
               </label>
               <span style={{ fontSize: '12px', fontWeight: 800 }}>{Math.round(chroma.similarity * 100)}%</span>
             </div>
@@ -274,14 +274,14 @@ export function VideoKeyEditor({
               value={chroma.similarity}
               onChange={(e) => onChangeChroma({ ...chroma, similarity: Number(e.target.value) })}
               className="range-slider"
-              aria-label="Kekuatan hapus warna"
+              aria-label="Color key strength"
             />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label htmlFor="chroma-smoothness" style={{ fontSize: '13px', fontWeight: 800 }}>
-                Kelembutan tepi
+                Edge softness
               </label>
               <span style={{ fontSize: '12px', fontWeight: 800 }}>{Math.round(chroma.smoothness * 100)}%</span>
             </div>
@@ -294,14 +294,14 @@ export function VideoKeyEditor({
               value={chroma.smoothness}
               onChange={(e) => onChangeChroma({ ...chroma, smoothness: Number(e.target.value) })}
               className="range-slider"
-              aria-label="Kelembutan tepi"
+              aria-label="Edge softness"
             />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label htmlFor="chroma-spill" style={{ fontSize: '13px', fontWeight: 800 }}>
-                Kurangi warna pinggir
+                Spill reduction
               </label>
               <span style={{ fontSize: '12px', fontWeight: 800 }}>{Math.round(chroma.spill * 100)}%</span>
             </div>
@@ -314,7 +314,7 @@ export function VideoKeyEditor({
               value={chroma.spill}
               onChange={(e) => onChangeChroma({ ...chroma, spill: Number(e.target.value) })}
               className="range-slider"
-              aria-label="Kurangi warna pinggir"
+              aria-label="Spill reduction"
             />
           </div>
         </div>
@@ -328,9 +328,9 @@ export function VideoKeyEditor({
         size="lg"
         onClick={onClose}
         style={{ width: '100%' }}
-        aria-label="Selesai mengedit latar template"
+        aria-label="Done editing frame background"
       >
-        Selesai
+        Done
       </Button>
     </div>
   );

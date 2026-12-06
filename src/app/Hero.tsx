@@ -60,7 +60,7 @@ function MediaThumbnail({ media }: { media: UserMedia }) {
     <canvas
       ref={canvasRef}
       role="img"
-      aria-label="Pratinjau media yang diunggah"
+      aria-label="Uploaded media preview"
       style={{
         maxHeight: '140px',
         maxWidth: '100%',
@@ -113,11 +113,11 @@ function TemplateThumbnail({ manifest }: { manifest: TemplateManifest }) {
 }
 
 const BANNER_LABELS = [
-  '100% di peramban',
-  'Foto tidak diunggah',
-  'Tanpa database',
-  'Tanpa akun',
-  'Gratis',
+  '100% in your browser',
+  'Photos stay on your device',
+  'No database',
+  'No account',
+  'Free',
 ] as const;
 
 /**
@@ -131,7 +131,7 @@ function HeroBanner() {
     <div
       className="hero-banner"
       role="note"
-      aria-label="100% di peramban. Foto tidak diunggah ke server mana pun. Tanpa database, tanpa akun, gratis."
+      aria-label="100% in your browser. Photos never leave your device. No database, no account, free."
     >
       <div className="hero-banner-track" aria-hidden="true">
         {marquee.map((label, index) => (
@@ -255,22 +255,22 @@ export function Hero({
 
   let helperText = '';
   if (isLoading) {
-    helperText = 'Sedang memproses file di peramban...';
+    helperText = 'Processing files in your browser...';
   } else if (isReady) {
-    helperText = 'Siap! Klik untuk atur posisi foto di dalam template';
+    helperText = 'Ready — click to line up your photo inside the frame.';
   } else if (!manifest && !media) {
-    helperText = 'Isi template dan foto atau video dulu';
+    helperText = 'Add a frame and a photo or video first';
   } else if (!manifest) {
-    helperText = 'Pilih template dulu';
+    helperText = 'Pick a twibbon frame first';
   } else if (!media) {
-    helperText = 'Pilih foto atau video dulu';
+    helperText = 'Pick a photo or video first';
   }
 
   const validateTemplate = (file: File) => {
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif)$/i.test(file.name);
     const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
     if (!isImage && !isVideo) {
-      return 'Gunakan file foto atau video untuk template.';
+      return 'Pick an image or video file for the frame.';
     }
     return null;
   };
@@ -279,7 +279,7 @@ export function Hero({
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif)$/i.test(file.name);
     const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
     if (!isImage && !isVideo) {
-      return 'Gunakan file foto atau video.';
+      return 'Pick a photo or video file.';
     }
     return null;
   };
@@ -309,7 +309,7 @@ export function Hero({
               textTransform: 'uppercase',
             }}
           >
-            EDITOR TWIBBON INSTAN
+            INSTANT TWIBBON EDITOR
           </span>
         </div>
 
@@ -328,12 +328,12 @@ export function Hero({
             opacity: 0.9,
           }}
         >
-          Pasang fotomu ke dalam template twibbon langsung di peramban.
+          Drop your photo into any twibbon frame, right in your browser.
         </p>
       </header>
 
       {/* Two Panes Row */}
-      <section aria-label="Area unggah template dan media" aria-busy={isLoading} className="anim-hero-panes">
+      <section aria-label="Upload frame and media" aria-busy={isLoading} className="anim-hero-panes">
         {errorMessage && (
           <div
             role="alert"
@@ -358,9 +358,9 @@ export function Hero({
                 variant="secondary"
                 size="sm"
                 onClick={onClearError}
-                aria-label="Tutup pesan kesalahan"
+                aria-label="Close error message"
               >
-                Tutup
+                Close
               </Button>
             )}
           </div>
@@ -376,8 +376,8 @@ export function Hero({
         >
           {/* Left Pane: Template */}
           <DropPane
-            title="1. Template Twibbon"
-            subtitle="Tarik file foto atau video template ke sini. Jika belum ada lubang transparan, latar bisa dihapus di editor."
+            title="1. Twibbon Frame"
+            subtitle="Drop an image or video frame here. No transparent cutout yet? You can erase the background in the editor."
             accept="image/png,image/*,video/*"
             filled={Boolean(manifest)}
             previewNode={manifest ? <TemplateThumbnail manifest={manifest} /> : undefined}
@@ -389,16 +389,16 @@ export function Hero({
 
           {/* Right Pane: Media */}
           <DropPane
-            title="2. Foto atau Video"
-            subtitle="Tarik foto atau video ke sini, atau klik untuk memilih file."
+            title="2. Your Photo or Video"
+            subtitle="Drop a photo or video here, or click to pick a file."
             accept="image/*,video/*"
             filled={Boolean(media)}
             previewNode={media ? <MediaThumbnail media={media} /> : undefined}
             infoText={
               media
                 ? media.kind === 'video'
-                  ? `Video · ${Math.round(media.duration)} detik`
-                  : 'Foto terpasang'
+                  ? `Video · ${Math.round(media.duration)}s`
+                  : 'Photo ready'
                 : undefined
             }
             onSelectFile={handleSelectMedia}
@@ -417,7 +417,7 @@ export function Hero({
             opacity: 0.85,
           }}
         >
-          Tips: Bisa langsung tempel gambar dengan Ctrl+V
+          Tip: paste an image anytime with Ctrl+V
         </p>
 
         {/* Primary Action Button */}
@@ -438,7 +438,7 @@ export function Hero({
             onClick={onProceedToEditor}
             style={{ minWidth: '240px' }}
           >
-            {isLoading ? 'Memuat file...' : 'Lanjut ke editor'}
+            {isLoading ? 'Loading files...' : 'Open editor'}
           </Button>
 
           {helperText && (
@@ -450,7 +450,7 @@ export function Hero({
       </section>
 
       {/* Three-item landing flow explanation */}
-      <section id="alur" aria-label="Alur kerja" className="anim-hero-steps" style={{ marginTop: '16px' }}>
+      <section id="alur" aria-label="How it works" className="anim-hero-steps" style={{ marginTop: '16px' }}>
         <div
           style={{
             display: 'grid',
@@ -477,11 +477,11 @@ export function Hero({
                 borderRadius: '2px',
               }}
             >
-              LANGKAH 1
+              STEP 1
             </span>
-            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PILIH TEMPLATE</h2>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PICK A FRAME</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
-              Unggah foto atau video template. Bisa yang sudah transparan atau hapus latarnya di editor.
+              Upload a PNG or video frame. Already transparent or solid background — both work.
             </p>
           </div>
 
@@ -504,11 +504,11 @@ export function Hero({
                 borderRadius: '2px',
               }}
             >
-              LANGKAH 2
+              STEP 2
             </span>
-            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>PASANG FOTO</h2>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>FIT YOUR PHOTO</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
-              Tarik foto favoritmu, lalu sesuaikan posisi dan ukurannya dengan mudah.
+              Drop your photo in, then drag, zoom, or rotate until it sits just right.
             </p>
           </div>
 
@@ -531,11 +531,11 @@ export function Hero({
                 borderRadius: '2px',
               }}
             >
-              LANGKAH 3
+              STEP 3
             </span>
-            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>UNDUH HASIL</h2>
+            <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>DOWNLOAD</h2>
             <p style={{ fontSize: '14px', fontWeight: 600, opacity: 0.85, lineHeight: 1.5 }}>
-              Unduh gambar PNG jernih atau video langsung ke perangkat tanpa watermark.
+              Export a crisp PNG, JPG, WebP, PDF, or video straight to your device. No watermark.
             </p>
           </div>
         </div>

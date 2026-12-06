@@ -897,11 +897,11 @@ export function CanvasStage({
   };
 
   // Accessible description of the current placement
-  const accessibleLabel = `Kanvas pratinjau twibbon untuk ${manifest.name}. Skala: ${Math.round(
+  const accessibleLabel = `Twibbon preview canvas for ${manifest.name}. Scale: ${Math.round(
     transform.scale * 100,
-  )} persen. Geser horizontal: ${Math.round(transform.offsetX * 100)} persen. Geser vertikal: ${Math.round(
+  )} percent. Horizontal offset: ${Math.round(transform.offsetX * 100)} percent. Vertical offset: ${Math.round(
     transform.offsetY * 100,
-  )} persen. Gunakan tombol panah untuk menggeser media.`;
+  )} percent. Use arrow keys to move media.`;
 
   const templateAspect = manifest.naturalHeight > 0 ? manifest.naturalWidth / manifest.naturalHeight : 1;
   const frameWidthExpr = `min(100%, calc(74vh * ${templateAspect}))`;
@@ -937,7 +937,7 @@ export function CanvasStage({
       {/* Compact Neo-Brutalist Mini-Toolbar */}
       <div
         role="toolbar"
-        aria-label="Alat kanvas"
+        aria-label="Canvas tools"
         style={{
           width: frameWidthExpr,
           display: 'flex',
@@ -962,9 +962,9 @@ export function CanvasStage({
                 variant="sand"
                 onClick={onUndo}
                 disabled={!canUndo}
-                aria-label="Urungkan perubahan terakhir"
+                aria-label="Undo last change"
               >
-                Urungkan
+                Undo
               </Button>
             )}
             {onRedo && (
@@ -974,9 +974,9 @@ export function CanvasStage({
                 variant="sand"
                 onClick={onRedo}
                 disabled={!canRedo}
-                aria-label="Ulangi perubahan"
+                aria-label="Redo change"
               >
-                Ulangi
+                Redo
               </Button>
             )}
           </div>
@@ -989,10 +989,10 @@ export function CanvasStage({
             variant={isSnapEnabled ? 'mint' : 'secondary'}
             onClick={handleToggleSnap}
             aria-pressed={isSnapEnabled}
-            aria-label={isSnapEnabled ? 'Nonaktifkan magnet perataan' : 'Aktifkan magnet perataan'}
-            title="Magnet perataan tengah & sudut (tahan Shift untuk abaikan)"
+            aria-label={isSnapEnabled ? 'Disable alignment snap' : 'Enable alignment snap'}
+            title="Snap to center and 90° angles (hold Shift to bypass)"
           >
-            Magnet
+            Snap
           </Button>
           <Button
             type="button"
@@ -1000,10 +1000,10 @@ export function CanvasStage({
             variant={isPeekActive ? 'sky' : 'secondary'}
             onClick={handleTogglePeek}
             aria-pressed={isPeekActive}
-            aria-label="Intip seluruh foto di balik template"
-            title="Intip foto (atau tahan Spasi saat kanvas fokus)"
+            aria-label="Peek full photo behind the frame"
+            title="Peek photo (or hold Space while canvas is focused)"
           >
-            Intip foto
+            Peek photo
           </Button>
           {media.kind === 'video' && (
             <Button
@@ -1012,9 +1012,9 @@ export function CanvasStage({
               variant={isPlaying ? 'mint' : 'sand'}
               onClick={togglePlay}
               aria-pressed={isPlaying}
-              aria-label={isPlaying ? 'Jeda pemutaran video' : 'Putar video'}
+              aria-label={isPlaying ? 'Pause video playback' : 'Play video'}
             >
-              {isPlaying ? 'Jeda' : 'Putar'}
+              {isPlaying ? 'Pause' : 'Play'}
             </Button>
           )}
         </div>

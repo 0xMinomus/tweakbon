@@ -163,7 +163,7 @@ export function DropPane({
                 handleClick();
               }}
             >
-              Ganti
+              Replace
             </Button>
 
             {onClear && (
@@ -177,7 +177,7 @@ export function DropPane({
                   onClear();
                 }}
               >
-                Hapus
+                Remove
               </Button>
             )}
           </div>
@@ -230,7 +230,7 @@ export function DropPane({
           </p>
 
           <span className="btn btn-secondary btn-sm" aria-hidden="true">
-            Pilih file
+            Choose file
           </span>
         </div>
       )}

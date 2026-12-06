@@ -21,7 +21,28 @@
     <title>Tweakbon — pasang fotomu di twibbon</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main style="min-height: 100vh; display: flex; flex-direction: column">
+        <div id="top" class="container" style="display: flex; flex-direction: column; gap: 36px">
+          <div class="hero-banner" aria-hidden="true">
+            <div class="hero-banner-track">
+              <span class="hero-banner-item">100% di peramban</span>
+              <span class="hero-banner-item">Foto tidak diunggah</span>
+              <span class="hero-banner-item">Tanpa database</span>
+              <span class="hero-banner-item">Tanpa akun</span>
+              <span class="hero-banner-item">Gratis</span>
+            </div>
+          </div>
+          <header style="text-align: center">
+            <div style="display: inline-block; background-color: var(--sun); border: 3px solid var(--ink); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--ink); padding: 6px 20px; margin-bottom: 16px">
+              <span style="font-size: 14px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase">EDITOR TWIBBON INSTAN</span>
+            </div>
+            <h1 class="hero-wordmark" style="aspect-ratio: 1112 / 254; display: flex; align-items: center; justify-content: center; font-size: clamp(40px, 9vw, 84px); font-weight: 900; letter-spacing: -0.04em">TWEAKBON</h1>
+            <p style="font-size: 18px; font-weight: 600; max-width: 640px; margin: 0 auto; color: var(--ink); opacity: 0.9">Pasang fotomu ke dalam template twibbon langsung di peramban.</p>
+          </header>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

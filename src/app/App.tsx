@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useEditorSession } from './useEditorSession';
 import { Hero } from './Hero';
 import { PlaneCursor } from '../components/PlaneCursor';
@@ -11,27 +11,6 @@ export function App() {
   const [view, setView] = useState<'hero' | 'editor'>('hero');
   const session = useEditorSession(null);
   const { clearTemplate, clearMedia, setMedia, setCustomTemplate, error, clearError } = session;
-
-  useEffect(() => {
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(() => {
-        void loadEditor();
-      });
-      return () => {
-        win.cancelIdleCallback?.(id);
-      };
-    }
-    const timer = window.setTimeout(() => {
-      void loadEditor();
-    }, 1500);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, []);
 
   const handleSelectCustomTemplate = (file: File) => {
     clearError();
